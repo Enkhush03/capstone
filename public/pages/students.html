@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Сурагчид — EarlySense</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/tokens.css">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link rel="stylesheet" href="/styles/layout.css">
+  <link rel="stylesheet" href="/styles/components.css">
+  <link rel="stylesheet" href="/styles/pages.css">
+</head>
+<body>
+  <div id="app" data-page="students">
+    <div id="page-content">
+      <header class="page-head">
+        <div>
+          <span class="page-kicker"><i data-lucide="users" class="icon"></i>Сурагчийн хяналт</span>
+          <h1 class="page-title">Сурагчид</h1>
+          <p class="page-subtitle">
+            Идэвхийн өөрчлөлт, эрсдэлийн түвшнээр шүүж, анхаарал шаардаж болзошгүй сурагчийг профайлаас нь харна.
+          </p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-secondary" href="/pages/dashboard.html">
+            <i data-lucide="layout-dashboard" class="icon"></i>Самбар
+          </a>
+        </div>
+      </header>
+
+      <!-- Шүүлт -->
+      <section class="card filter-card" aria-label="Хайлт ба шүүлт">
+        <div class="filter-bar">
+          <div class="field search">
+            <label class="label" for="search-input">Хайх</label>
+            <div class="input-with-icon">
+              <i data-lucide="search" class="icon"></i>
+              <input class="input" id="search-input" type="search" placeholder="Нэр эсвэл сурагчийн код…" autocomplete="off">
+            </div>
+          </div>
+          <div class="field">
+            <label class="label" for="course-filter">Хичээл</label>
+            <select class="select" id="course-filter">
+              <option value="">Бүх хичээл</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="risk-filter">Эрсдэл</label>
+            <select class="select" id="risk-filter">
+              <option value="">Бүх түвшин</option>
+              <option value="high">Өндөр</option>
+              <option value="moderate">Дунд</option>
+              <option value="low">Бага</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="sort-filter">Эрэмбэ</label>
+            <select class="select" id="sort-filter">
+              <option value="risk_desc">Эрсдэл өндрөөс</option>
+              <option value="risk_asc">Эрсдэл багаас</option>
+              <option value="activity_desc">Идэвх ихээс</option>
+              <option value="activity_asc">Идэвх багаас</option>
+              <option value="name_asc">Нэр A–Z</option>
+            </select>
+          </div>
+          <button class="btn btn-ghost" id="reset-filters" type="button">
+            <i data-lucide="rotate-ccw" class="icon"></i>Цэвэрлэх
+          </button>
+        </div>
+      </section>
+
+      <div class="list-summary">
+        <p class="list-summary-text" id="list-summary" aria-live="polite">Ачаалж байна…</p>
+        <span class="badge badge-neutral"><i data-lucide="info" class="icon"></i>28 хоногийн өгөгдөл</span>
+      </div>
+
+      <!-- Desktop table -->
+      <section class="card" style="padding:0;overflow:hidden" aria-label="Сурагчдын хүснэгт">
+        <div id="students-table">
+          <div class="loading-block">
+            <div class="skeleton" style="height:52px"></div>
+            <div class="skeleton" style="height:52px"></div>
+            <div class="skeleton" style="height:52px"></div>
+            <div class="skeleton" style="height:52px"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mobile cards -->
+      <section class="student-cards" id="students-cards" aria-label="Сурагчдын карт"></section>
+
+      <div class="row-between mt-4">
+        <p class="method-note" id="results-note"></p>
+        <nav class="pagination" id="pagination" aria-label="Хуудаслалт"></nav>
+      </div>
+
+      <div class="callout callout-plain mt-6">
+        <i data-lucide="shield-check" class="icon"></i>
+        <span>
+          Сурагчийн нэр, код нь демо өгөгдлийн privacy-safe identifier.
+          Жинхэнэ сургуулийн орчинд зөвшөөрөл, хамгаалалтын бодлого заавал шаардана.
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/vendor/lucide.min.js" defer></script>
+  <script src="/scripts/api.js" defer></script>
+  <script src="/scripts/app.js" defer></script>
+  <script src="/scripts/students.js" defer></script>
+</body>
+</html>

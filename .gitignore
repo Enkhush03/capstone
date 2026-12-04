@@ -11,3 +11,31 @@ venv/
 .history/
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/
+
+# Secrets — хэзээ ч commit хийхгүй
+.env
+.env.local
+.env.*.local
+
+# Том өгөгдөл, сургасан загвар, локал DB
+# data/raw/ нь OULAD эх CSV — datasets.zip-ээс дахин задална.
+data/raw/
+# processed-аас зөвхөн demo_students.json-ыг commit хийнэ (367 KB),
+# учир нь DB seed үүнгүйгээр ажиллахгүй. modeling_frame.csv нь том.
+data/processed/*
+!data/processed/demo_students.json
+data/*.db
+data/*.csv
+# Сонгосон XGBoost загварыг commit хийнэ (795 KB) — deploy дээр шууд ажиллана.
+# random_forest.joblib (138 MB) болон xgboost.joblib нь зөвхөн локал.
+models/*.joblib
+!models/earlysense_model.joblib
+*.zip
+!datasets.zip
+reports/**/*.png.tmp
+
+# Түр файлууд
+*.log
+tmp/

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Сурагчийн профайл — EarlySense</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/tokens.css">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link rel="stylesheet" href="/styles/layout.css">
+  <link rel="stylesheet" href="/styles/components.css">
+  <link rel="stylesheet" href="/styles/pages.css">
+</head>
+<body>
+  <div id="app" data-page="student">
+    <div id="page-content">
+      <header class="page-head">
+        <div>
+          <a class="link-arrow" href="/pages/students.html"><i data-lucide="arrow-left" class="icon"></i>Сурагчдын жагсаалт</a>
+          <h1 class="page-title mt-4">Сурагчийн профайл</h1>
+          <p class="page-subtitle">Идэвх, үнэлгээ, эрсдэлийн тайлбар болон дэмжлэгийн түүхийг нэг дор харна.</p>
+        </div>
+      </header>
+
+      <div id="profile-content">
+        <div class="card"><div class="loading-block">
+          <div class="skeleton" style="height:90px"></div>
+          <div class="skeleton" style="height:70px"></div>
+          <div class="skeleton" style="height:200px"></div>
+        </div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Интервенц үүсгэх modal -->
+  <div class="modal-backdrop" id="intervention-modal" role="dialog" aria-modal="true" aria-labelledby="intervention-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title" id="intervention-modal-title">Интервенц бүртгэх</h2>
+          <p class="modal-sub" id="intervention-modal-sub">Дэмжлэгийн арга хэмжээг тодорхойлно.</p>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="Хаах"><i data-lucide="x" class="icon"></i></button>
+      </div>
+      <form id="intervention-form" class="stack-sm">
+        <div class="field">
+          <label class="label" for="iv-type">Интервенцийн төрөл</label>
+          <select class="select" id="iv-type" required>
+            <option value="Ярилцлага">Ярилцлага</option>
+            <option value="Имэйл холбоо">Имэйл холбоо</option>
+            <option value="Хичээлийн дэмжлэг">Хичээлийн дэмжлэг</option>
+            <option value="Цагийн төлөвлөлт">Цагийн төлөвлөлт</option>
+            <option value="Follow-up уулзалт">Follow-up уулзалт</option>
+            <option value="Эцэг эхтэй холбоо">Эцэг эхтэй холбоо</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="label" for="iv-desc">Тайлбар</label>
+          <textarea class="textarea" id="iv-desc" required minlength="5" maxlength="4000"
+                    placeholder="Юу хийхээр төлөвлөж байгаагаа товч бичнэ үү…"></textarea>
+        </div>
+        <div class="grid grid-2">
+          <div class="field">
+            <label class="label" for="iv-status">Статус</label>
+            <select class="select" id="iv-status">
+              <option value="planned">Төлөвлөсөн</option>
+              <option value="in_progress">Явагдаж байна</option>
+              <option value="requires_follow_up">Дахин холбогдох</option>
+              <option value="completed">Дууссан</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="iv-date">Follow-up огноо</label>
+            <input class="input" id="iv-date" type="date">
+          </div>
+        </div>
+        <p class="error-text" id="iv-error" role="alert"></p>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" type="button" data-close-modal>Болих</button>
+          <button class="btn btn-primary" type="submit" id="iv-submit">
+            <i data-lucide="check" class="icon"></i>Хадгалах
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/assets/vendor/chart.umd.min.js" defer></script>
+  <script src="/assets/vendor/lucide.min.js" defer></script>
+  <script src="/scripts/api.js" defer></script>
+  <script src="/scripts/app.js" defer></script>
+  <script src="/scripts/student.js" defer></script>
+</body>
+</html>

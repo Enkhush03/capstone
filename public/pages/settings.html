@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Тохиргоо — EarlySense</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/tokens.css">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link rel="stylesheet" href="/styles/layout.css">
+  <link rel="stylesheet" href="/styles/components.css">
+  <link rel="stylesheet" href="/styles/pages.css">
+</head>
+<body>
+  <div id="app" data-page="settings">
+    <div id="page-content">
+      <header class="page-head">
+        <div>
+          <span class="page-kicker"><i data-lucide="settings" class="icon"></i>Систем ба профайл</span>
+          <h1 class="page-title">Тохиргоо</h1>
+          <p class="page-subtitle">
+            Профайл, хэл, мэдэгдэл, нууцлал болон системийн төлөвийг удирдана.
+          </p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-secondary" href="/api/docs" target="_blank" rel="noopener">
+            <i data-lucide="braces" class="icon"></i>API баримт
+          </a>
+        </div>
+      </header>
+
+      <div class="settings-layout">
+        <nav class="settings-nav" aria-label="Тохиргооны хэсгүүд">
+          <a class="active" href="#profile"><i data-lucide="user-round" class="icon"></i>Профайл</a>
+          <a href="#preferences"><i data-lucide="languages" class="icon"></i>Хэл ба мэдэгдэл</a>
+          <a href="#privacy"><i data-lucide="shield-check" class="icon"></i>Нууцлал</a>
+          <a href="#system"><i data-lucide="server-cog" class="icon"></i>Систем</a>
+          <a href="#session"><i data-lucide="log-out" class="icon"></i>Сесс</a>
+        </nav>
+
+        <div>
+          <!-- Профайл -->
+          <section class="card settings-section" id="profile" aria-labelledby="profile-title">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="profile-title">Профайл</h2>
+                <p class="card-sub">Багшийн нэр, имэйл, эрх</p>
+              </div>
+            </div>
+            <div class="profile-row">
+              <span class="avatar lg" id="settings-avatar">—</span>
+              <div>
+                <p class="profile-row-name" id="settings-name">Ачаалж байна…</p>
+                <p class="profile-row-email" id="settings-email">—</p>
+              </div>
+              <span class="badge badge-navy" id="settings-role" style="margin-left:auto">—</span>
+            </div>
+            <form class="settings-form" id="profile-form">
+              <div class="field">
+                <label class="label" for="full-name">Бүтэн нэр</label>
+                <input class="input" id="full-name" type="text" minlength="2" maxlength="120" required>
+              </div>
+              <div class="field">
+                <label class="label" for="email-readonly">Имэйл (өөрчлөх боломжгүй)</label>
+                <input class="input" id="email-readonly" type="email" disabled>
+                <p class="hint">Имэйл нь нэвтрэлтийн танигч тул демо орчинд түгжигдсэн.</p>
+              </div>
+              <div class="row-between">
+                <p class="hint">Өөрчлөлт зөвхөн таны профайлд хамаарна.</p>
+                <button class="btn btn-primary" type="submit" id="profile-save">
+                  <i data-lucide="save" class="icon"></i>Хадгалах
+                </button>
+              </div>
+              <p class="error-text" id="profile-error" role="alert"></p>
+            </form>
+          </section>
+
+          <!-- Хэл ба мэдэгдэл -->
+          <section class="card settings-section" id="preferences" aria-labelledby="preferences-title">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="preferences-title">Хэл ба мэдэгдэл</h2>
+                <p class="card-sub">Интерфэйс хэл болон эрсдэлийн мэдэгдэл</p>
+              </div>
+            </div>
+            <form class="settings-form" id="preferences-form">
+              <div class="field">
+                <label class="label" for="language">Интерфэйс хэл</label>
+                <select class="select" id="language">
+                  <option value="mn">Монгол</option>
+                  <option value="en" disabled>English (удахгүй)</option>
+                </select>
+                <p class="hint">Одоогоор бүрэн монгол хэлээр ажиллана. English орчуулга хөгжүүлэлтийн дараагийн шатанд.</p>
+              </div>
+              <div class="row-between" style="padding:14px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border)">
+                <div>
+                  <p class="label" style="color:var(--navy)">Эрсдэлийн мэдэгдэл</p>
+                  <p class="hint" style="max-width:46ch">Шинэ өндөр эрсдэлийн таамаг гарвал самбар дээр онцлон харуулна.</p>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="notify-risk" checked>
+                  <span class="switch-track" aria-hidden="true"></span>
+                  <span class="sr-only">Эрсдэлийн мэдэгдэл</span>
+                </label>
+              </div>
+              <div class="row-between">
+                <p class="hint">Мэдэгдэл нь зөвхөн энэ демо интерфэйс дотор ажиллана.</p>
+                <button class="btn btn-primary" type="submit" id="preferences-save">
+                  <i data-lucide="save" class="icon"></i>Хадгалах
+                </button>
+              </div>
+              <p class="error-text" id="preferences-error" role="alert"></p>
+            </form>
+          </section>
+
+          <!-- Нууцлал -->
+          <section class="card settings-section" id="privacy" aria-labelledby="privacy-title">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="privacy-title">Нууцлал ба ёс зүй</h2>
+                <p class="card-sub">Сурагчийн мэдээллийг хэрхэн хамгаалж байна</p>
+              </div>
+              <span class="badge badge-live"><i data-lucide="shield-check" class="icon"></i>RLS бэлэн</span>
+            </div>
+            <ul class="text-sm soft" style="line-height:1.7;padding-left:18px">
+              <li>Демо нэвтрэлт нь HMAC-аар гарын үсэг зурсан, хугацаатай token ашиглана. API түлхүүр browser руу гарахгүй.</li>
+              <li>Production-д Supabase Auth JWT болон Row Level Security (RLS) ашиглана — <code>database/schema.sql</code> дотор бэлэн.</li>
+              <li>Сурагчийн нэр нь OULAD-ийн ID-аас үүссэн privacy-safe дэлгэцийн нэр; жинхэнэ хувийн мэдээлэл агуулаагүй.</li>
+              <li>Загварт хүйс, үндэс, бүс, хөгжлийн бэрхшээл зэрэг мэдрэмтгий шинжийг <strong>ороогүй</strong>.</li>
+              <li>AI нь зөвхөн санал өгнө. Багш хяналтгүйгээр автомат шийдвэр гарахгүй.</li>
+            </ul>
+            <div class="callout callout-plain mt-4">
+              <i data-lucide="database" class="icon"></i>
+              <span>
+                <strong>Өгөгдлийн эх:</strong> Open University Learning Analytics Dataset (OULAD),
+                CC BY 4.0. <a href="https://analyse.kmi.open.ac.uk/open_dataset" target="_blank" rel="noopener">Эх сурвалж</a>.
+                Демо интервенц, тэмдэглэл нь зохиомол боловч тодорхой тэмдэглэгдсэн.
+              </span>
+            </div>
+          </section>
+
+          <!-- Систем -->
+          <section class="card settings-section" id="system" aria-labelledby="system-title">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="system-title">Системийн төлөв</h2>
+                <p class="card-sub">Загвар, өгөгдлийн сан, GenAI горим</p>
+              </div>
+              <span class="badge badge-neutral" id="health-badge">Шалгаж байна…</span>
+            </div>
+            <dl class="meta-list" id="system-list">
+              <div><dt>Ачаалж байна</dt><dd>—</dd></div>
+            </dl>
+            <div class="row mt-4" style="gap:8px">
+              <a class="btn btn-secondary btn-sm" href="/pages/insights.html">
+                <i data-lucide="brain-circuit" class="icon"></i>Загварын үнэлгээ
+              </a>
+              <a class="btn btn-secondary btn-sm" href="/api/health" target="_blank" rel="noopener">
+                <i data-lucide="heart-pulse" class="icon"></i>Health JSON
+              </a>
+              <a class="btn btn-secondary btn-sm" href="/api/openapi.json" target="_blank" rel="noopener">
+                <i data-lucide="file-json" class="icon"></i>OpenAPI
+              </a>
+            </div>
+          </section>
+
+          <!-- Сесс -->
+          <section class="card settings-section" id="session" aria-labelledby="session-title">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title" id="session-title">Сесс</h2>
+                <p class="card-sub">Нэвтрэлтийн горим ба гарах</p>
+              </div>
+            </div>
+            <dl class="meta-list">
+              <div><dt>Нэвтрэлтийн горим</dt><dd>Демо (HMAC token)</dd></div>
+              <div><dt>Token хүчинтэй хугацаа</dt><dd>12 цаг</dd></div>
+              <div><dt>Хадгалалт</dt><dd>localStorage (browser)</dd></div>
+            </dl>
+            <div class="callout callout-warn mt-4">
+              <i data-lucide="log-out" class="icon"></i>
+              <span>Гарахдаа browser дахь token устгана. Дараа нь демо имэйлээр дахин нэвтэрнэ.</span>
+            </div>
+            <button class="btn btn-danger mt-4" type="button" id="logout-btn">
+              <i data-lucide="log-out" class="icon"></i>Системээс гарах
+            </button>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/vendor/lucide.min.js" defer></script>
+  <script src="/scripts/api.js" defer></script>
+  <script src="/scripts/app.js" defer></script>
+  <script src="/scripts/settings.js" defer></script>
+</body>
+</html>

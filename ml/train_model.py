@@ -1,0 +1,578 @@
+"""
+EarlySense — ML сургалт ба үнэлгээ.
+
+Гүйцэтгэл:
+1. OULAD-аас 28 хоногийн feature бүтээнэ.
+2. Random Forest болон XGBoost загварыг сургана.
+3. stratifed 80/20 хуваалт + 3-fold CV ашиглана.
+4. Accuracy, Precision, Recall, F1, ROC-AUC, PR-AUC, Confusion Matrix-ийг тооцно.
+5. Хамгийн сайн загварыг joblib болгож хадгална.
+6. SHAP утгуудыг тооцож, тайлан болон демо өгөгдөл үүсгэнэ.
+
+Энэ скриптийг `python -m ml.train_model` гэж ажиллуулна.
+"""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+import joblib
+import matplotlib
+matplotlib.use("Agg")  # Серверт цонхгүй тул PNG файл үүсгэх горим.
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import shap
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import (
+    accuracy_score,
+    average_precision_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+    roc_curve,
+    precision_recall_curve,
+)
+from sklearn.model_selection import StratifiedKFold, cross_val_predict, cross_val_score
+from xgboost import XGBClassifier
+
+from config import settings
+from ml.data_preprocessing import prepare_dataset, split_dataset
+from ml.feature_engineering import FEATURE_COLUMNS, FEATURE_LABELS_MN, KEY, load_raw
+
+RANDOM_STATE = 42
+REPORT_DIR = settings.reports_dir / "ml_evaluation"
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _metrics(y_true: pd.Series, proba: np.ndarray, threshold: float) -> dict:
+    """Нэг босго дээр бүх үнэлгээний метрикийг тооцно."""
+    pred = (proba >= threshold).astype(int)
+    tn, fp, fn, tp = confusion_matrix(y_true, pred, labels=[0, 1]).ravel()
+    return {
+        "threshold": round(float(threshold), 4),
+        "accuracy": round(float(accuracy_score(y_true, pred)), 4),
+        "precision": round(float(precision_score(y_true, pred, zero_division=0)), 4),
+        "recall": round(float(recall_score(y_true, pred, zero_division=0)), 4),
+        "f1": round(float(f1_score(y_true, pred, zero_division=0)), 4),
+        "roc_auc": round(float(roc_auc_score(y_true, proba)), 4),
+        "pr_auc": round(float(average_precision_score(y_true, proba)), 4),
+        "confusion_matrix": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)},
+        "support": {"negative": int((y_true == 0).sum()), "positive": int((y_true == 1).sum())},
+    }
+
+
+def _best_threshold(y_true: pd.Series, proba: np.ndarray) -> float:
+    """F1-ийг хамгийн их болгох босгыг 0.10–0.90 хооронд хайна."""
+    best_t, best_f1 = 0.5, -1.0
+    for t in np.arange(0.10, 0.91, 0.01):
+        score = f1_score(y_true, (proba >= t).astype(int), zero_division=0)
+        if score > best_f1:
+            best_t, best_f1 = float(t), float(score)
+    return round(best_t, 2)
+
+
+def _build_models(scale_pos_weight: float) -> dict:
+    """Хоёр өөр алгоритмын загварыг буцаана."""
+    return {
+        "random_forest": RandomForestClassifier(
+            n_estimators=400,
+            min_samples_leaf=4,
+            max_features="sqrt",
+            class_weight="balanced_subsample",
+            n_jobs=-1,
+            random_state=RANDOM_STATE,
+        ),
+        "xgboost": XGBClassifier(
+            n_estimators=500,
+            max_depth=4,
+            learning_rate=0.05,
+            subsample=0.9,
+            colsample_bytree=0.8,
+            min_child_weight=5,
+            reg_lambda=1.0,
+            scale_pos_weight=scale_pos_weight,
+            n_jobs=-1,
+            random_state=RANDOM_STATE,
+            eval_metric="logloss",
+        ),
+    }
+
+
+def _plot_comparison(results: dict) -> None:
+    """Хоёр загварын метрикийг харьцуулсан баганан диаграм."""
+    metrics = ["accuracy", "precision", "recall", "f1", "roc_auc"]
+    labels = ["Accuracy", "Precision", "Recall", "F1", "ROC-AUC"]
+    x = np.arange(len(metrics))
+    width = 0.36
+    fig, ax = plt.subplots(figsize=(9, 4.8))
+    for i, (name, res) in enumerate(results.items()):
+        values = [res["holdout"]["selected_threshold"][m] for m in metrics]
+        bars = ax.bar(x + (i - 0.5) * width, values, width, label=name)
+        ax.bar_label(bars, fmt="%.3f", padding=2, fontsize=8)
+    ax.set_xticks(x, labels)
+    ax.set_ylim(0, 1.08)
+    ax.set_ylabel("Score")
+    ax.set_title("EarlySense — Model comparison (holdout, selected threshold)")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(REPORT_DIR / "model_comparison.png", dpi=150)
+    plt.close(fig)
+
+
+def _plot_curves(results: dict, y_test: pd.Series, probas: dict) -> None:
+    """ROC болон Precision-Recall муруйг зурна."""
+    fig, axes = plt.subplots(1, 2, figsize=(11, 4.6))
+    for name, proba in probas.items():
+        fpr, tpr, _ = roc_curve(y_test, proba)
+        axes[0].plot(fpr, tpr, label=f"{name} (AUC={results[name]['holdout']['selected_threshold']['roc_auc']:.3f})")
+        prec, rec, _ = precision_recall_curve(y_test, proba)
+        axes[1].plot(rec, prec, label=name)
+    axes[0].plot([0, 1], [0, 1], "--", color="gray", linewidth=1)
+    axes[0].set(xlabel="False positive rate", ylabel="True positive rate", title="ROC curve")
+    axes[0].legend(fontsize=8)
+    axes[1].set(xlabel="Recall", ylabel="Precision", title="Precision–Recall curve")
+    axes[1].legend(fontsize=8)
+    for ax in axes:
+        ax.grid(alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(REPORT_DIR / "roc_pr_curves.png", dpi=150)
+    plt.close(fig)
+
+
+def _plot_confusion(results: dict) -> None:
+    """Хоёр загварын confusion matrix-ийг зэрэгцүүлнэ."""
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4))
+    for ax, (name, res) in zip(axes, results.items()):
+        cm = np.array([
+            [res["holdout"]["selected_threshold"]["confusion_matrix"]["tn"],
+             res["holdout"]["selected_threshold"]["confusion_matrix"]["fp"]],
+            [res["holdout"]["selected_threshold"]["confusion_matrix"]["fn"],
+             res["holdout"]["selected_threshold"]["confusion_matrix"]["tp"]],
+        ])
+        im = ax.imshow(cm, cmap="Blues")
+        for (i, j), value in np.ndenumerate(cm):
+            ax.text(j, i, str(value), ha="center", va="center", fontsize=14,
+                    color="white" if value > cm.max() / 2 else "black")
+        ax.set_xticks([0, 1], ["Pred. support", "Pred. at-risk"])
+        ax.set_yticks([0, 1], ["Actual no", "Actual yes"])
+        ax.set_title(name)
+        fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    fig.suptitle("Confusion matrices — holdout set")
+    fig.tight_layout()
+    fig.savefig(REPORT_DIR / "confusion_matrices.png", dpi=150)
+    plt.close(fig)
+
+
+def _shap_values(explainer, X: pd.DataFrame) -> np.ndarray:
+    """SHAP хувилбаруудыг нэг хэмжээст (эрсдэл нэмэгдүүлэх чиглэл) болгоно."""
+    values = explainer.shap_values(X)
+    if isinstance(values, list):  # Хуучин API: [class0, class1]
+        values = values[1]
+    values = np.asarray(values)
+    if values.ndim == 3:  # (n, features, classes)
+        values = values[:, :, 1]
+    return values
+
+
+def _plot_shap(explainer, X_sample: pd.DataFrame) -> list[dict]:
+    """Глобал SHAP ач холбогдлыг зурж, топ feature-үүдийг буцаана."""
+    values = _shap_values(explainer, X_sample)
+    mean_abs = np.abs(values).mean(axis=0)
+    order = np.argsort(mean_abs)[::-1][:15]
+    top = [
+        {
+            "feature": FEATURE_COLUMNS[i],
+            "label_mn": FEATURE_LABELS_MN.get(FEATURE_COLUMNS[i], FEATURE_COLUMNS[i]),
+            "mean_abs_shap": round(float(mean_abs[i]), 4),
+        }
+        for i in order
+    ]
+    fig, ax = plt.subplots(figsize=(9, 6))
+    names = [FEATURE_LABELS_MN.get(FEATURE_COLUMNS[i], FEATURE_COLUMNS[i]) for i in order][::-1]
+    vals = [mean_abs[i] for i in order][::-1]
+    ax.barh(names, vals, color="#142D4E")
+    ax.set_xlabel("mean |SHAP value|")
+    ax.set_title("Global feature importance (SHAP)")
+    ax.grid(axis="x", alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(REPORT_DIR / "shap_summary.png", dpi=150)
+    plt.close(fig)
+    return top
+
+
+def _per_row_shap(explainer, row: pd.DataFrame) -> list[dict]:
+    """Нэг сурагчийн SHAP хувь нэмрийг топ 8 болгож буцаана."""
+    values = _shap_values(explainer, row)[0]
+    order = np.argsort(np.abs(values))[::-1][:8]
+    items = []
+    for i in order:
+        feature = FEATURE_COLUMNS[i]
+        contribution = float(values[i])
+        items.append({
+            "feature": feature,
+            "label_mn": FEATURE_LABELS_MN.get(feature, feature),
+            "value": round(float(row.iloc[0][feature]), 4),
+            "shap": round(contribution, 4),
+            "direction": "increase" if contribution >= 0 else "decrease",
+            "impact_mn": "Эрсдэлийг нэмэгдүүлж байна" if contribution >= 0 else "Эрсдэлийг бууруулж байна",
+        })
+    return items
+
+
+def _risk_category(score: float) -> str:
+    """Score-г UI-д ашиглах 3 түвшин болгоно."""
+    if score >= settings.risk_high_at:
+        return "high"
+    if score >= settings.risk_moderate_at:
+        return "moderate"
+    return "low"
+
+
+def _build_demo_students(
+    frame: pd.DataFrame,
+    test_idx: pd.Index,
+    probas: np.ndarray,
+    explainer,
+    model_name: str,
+    threshold: float,
+    raw: dict,
+) -> list[dict]:
+    """
+    Тестийн бодит мөрүүдээс 72 сурагч сонгож, бодит загварын таамаг болон
+    SHAP тайлбартай демо профайл үүсгэнэ. Эдгээр нь зохиомол таамаг БИШ.
+    """
+    test_frame = frame.loc[test_idx].reset_index(drop=True)
+    test_frame["risk_score"] = probas
+    test_frame["risk_category"] = test_frame["risk_score"].map(_risk_category)
+
+    picked = []
+    for cat, n in [("high", 24), ("moderate", 24), ("low", 24)]:
+        subset = test_frame[test_frame["risk_category"] == cat]
+        if len(subset) > n:
+            subset = subset.sample(n, random_state=RANDOM_STATE)
+        picked.append(subset)
+    demo = pd.concat(picked).drop_duplicates(subset=KEY).reset_index(drop=True)
+
+    # SHAP-ийг бүх демо сурагчид нэг дор тооцно (хурдан).
+    shap_matrix = _shap_values(explainer, demo[FEATURE_COLUMNS].astype(float))
+
+    # Долоо хоног тутмын идэвх + үнэлгээний мэдээллийг эх өгөгдлөөс авна.
+    vle = raw["vle"][raw["vle"]["date"] < settings.prediction_window_days].copy()
+    vle["week_number"] = (vle["date"] // 7 + 1).clip(1, 4)
+    vle_week = vle.groupby(KEY + ["week_number"]).agg(
+        login_count=("date", "nunique"),
+        activity_count=("total_clicks", "sum"),
+    ).reset_index()
+
+    asm = raw["assessments"][raw["assessments"]["date"] < settings.prediction_window_days].copy()
+    asm["week_number"] = (asm["date"] // 7 + 1).clip(1, 4)
+    sa = raw["student_assessment"].merge(
+        asm[["id_assessment", "code_module", "code_presentation", "assessment_type", "date", "weight", "week_number"]],
+        on="id_assessment", how="inner",
+    )
+    sa = sa[sa["date_submitted"] < settings.prediction_window_days].copy()
+    subs_by_week = sa.groupby(KEY + ["week_number"]).agg(
+        completed=("id_assessment", "nunique"),
+        avg_score=("score", "mean"),
+    ).reset_index()
+    due_by_week = asm.groupby(["code_module", "code_presentation", "week_number"]).agg(
+        due=("id_assessment", "nunique")
+    ).reset_index()
+
+    reg = raw["registration"][KEY + ["date_registration", "date_unregistration"]].copy()
+
+    out: list[dict] = []
+    for pos, row in demo.iterrows():
+        key = tuple(row[k] for k in KEY)
+        student_id = f"oulad-{row['code_module'].lower()}-{row['code_presentation'].lower()}-{int(row['id_student'])}"
+        course_code = f"{row['code_module']}-{row['code_presentation']}"
+        weekly = []
+        for week in range(1, 5):
+            q = vle_week[(vle_week["code_module"] == row["code_module"]) &
+                         (vle_week["code_presentation"] == row["code_presentation"]) &
+                         (vle_week["id_student"] == row["id_student"]) &
+                         (vle_week["week_number"] == week)]
+            dq = due_by_week[(due_by_week["code_module"] == row["code_module"]) &
+                             (due_by_week["code_presentation"] == row["code_presentation"]) &
+                             (due_by_week["week_number"] == week)]
+            sq = subs_by_week[(subs_by_week["code_module"] == row["code_module"]) &
+                              (subs_by_week["code_presentation"] == row["code_presentation"]) &
+                              (subs_by_week["id_student"] == row["id_student"]) &
+                              (subs_by_week["week_number"] == week)]
+            login_count = int(q["login_count"].iloc[0]) if len(q) else 0
+            activity_count = int(q["activity_count"].iloc[0]) if len(q) else 0
+            completed = int(sq["completed"].iloc[0]) if len(sq) else 0
+            due = int(dq["due"].iloc[0]) if len(dq) else 0
+            weekly.append({
+                "week_number": week,
+                "login_count": login_count,
+                "activity_count": activity_count,
+                "completed_assessments": completed,
+                "missed_assessments": max(due - completed, 0),
+                # OULAD-д жинхэнэ ирц байхгүй. Идэвхтэй өдрийн хувийг proxy болгоно.
+                "attendance_rate": round(login_count / 7 * 100, 1),
+                "recorded_at": _now(),
+            })
+
+        # Тухайн сурагчийн эхний 28 хоногийн үнэлгээний дэлгэрэнгүй жагсаалт.
+        ass_rows = sa[(sa["code_module"] == row["code_module"]) &
+                      (sa["code_presentation"] == row["code_presentation"]) &
+                      (sa["id_student"] == row["id_student"])].sort_values("date")
+        assessments = []
+        for _, a in ass_rows.iterrows():
+            assessments.append({
+                "assessment_id": str(a["id_assessment"]),
+                "type": str(a["assessment_type"]),
+                "due_day": int(a["date"]),
+                "submitted_day": int(a["date_submitted"]),
+                "score": None if pd.isna(a["score"]) else float(a["score"]),
+                "weight": None if pd.isna(a["weight"]) else float(a["weight"]),
+                "status": "submitted",
+            })
+
+        reg_row = reg[(reg["code_module"] == row["code_module"]) &
+                      (reg["code_presentation"] == row["code_presentation"]) &
+                      (reg["id_student"] == row["id_student"])]
+        reg_day = None
+        if len(reg_row) and pd.notna(reg_row["date_registration"].iloc[0]):
+            reg_day = int(reg_row["date_registration"].iloc[0])
+
+        shap_row = shap_matrix[pos]
+        order = np.argsort(np.abs(shap_row))[::-1][:8]
+        contributions = []
+        for i in order:
+            feature = FEATURE_COLUMNS[i]
+            value = float(row[feature])
+            contribution = float(shap_row[i])
+            contributions.append({
+                "feature": feature,
+                "label_mn": FEATURE_LABELS_MN.get(feature, feature),
+                "value": round(value, 4),
+                "shap": round(contribution, 4),
+                "direction": "increase" if contribution >= 0 else "decrease",
+                "impact_mn": "Эрсдэлийг нэмэгдүүлж байна" if contribution >= 0 else "Эрсдэлийг бууруулж байна",
+            })
+
+        out.append({
+            "id": student_id,
+            "student_code": f"OULAD-{int(row['id_student'])}",
+            "display_name": f"Сурагч {int(row['id_student'])}",
+            "course_code": course_code,
+            "course_name": f"Модуль {row['code_module']} ({row['code_presentation']})",
+            "enrollment_day": reg_day,
+            "weekly_activity": weekly,
+            "assessments": assessments,
+            "features": {c: round(float(row[c]), 4) for c in FEATURE_COLUMNS},
+            "prediction": {
+                "risk_score": round(float(row["risk_score"]), 4),
+                "risk_category": row["risk_category"],
+                "model_name": model_name,
+                "threshold": round(float(threshold), 4),
+                "prediction_date": _now(),
+                "contributing_features": contributions,
+            },
+            # Зөвхөн дотоод үнэлгээнд; UI-д харуулахгүй.
+            "_ground_truth": row["final_result"],
+        })
+    return out
+
+
+def train() -> dict:
+    """Бүх ML pipeline-ийг ажиллуулж, тайлан болон загварыг хадгална."""
+    print("[1/6] Өгөгдөл бэлтгэж байна...")
+    frame, profile = prepare_dataset()
+    settings.data_processed_dir.mkdir(parents=True, exist_ok=True)
+    frame.to_csv(settings.data_processed_dir / "modeling_frame.csv", index=False, encoding="utf-8-sig")
+    print("      мөр:", profile["rows"], "| эерэг хувь:", profile["target_positive_rate"])
+
+    X_train, X_test, y_train, y_test = split_dataset(frame)
+    scale_pos_weight = float((y_train == 0).sum() / max((y_train == 1).sum(), 1))
+    models = _build_models(scale_pos_weight)
+    cv = StratifiedKFold(n_splits=3, shuffle=True, random_state=RANDOM_STATE)
+
+    results: dict = {}
+    probas: dict = {}
+    fitted: dict = {}
+    print("[2/6] Хоёр загварыг сургаж, 3-fold CV хийж байна...")
+    for name, model in models.items():
+        cv_scores = cross_val_score(model, X_train, y_train, cv=cv, scoring="roc_auc", n_jobs=-1)
+        model.fit(X_train, y_train)
+        proba = model.predict_proba(X_test)[:, 1]
+        fitted[name], probas[name] = model, proba
+        results[name] = {
+            "cv_roc_auc_mean": round(float(cv_scores.mean()), 4),
+            "cv_roc_auc_std": round(float(cv_scores.std()), 4),
+            "holdout": {
+                "at_0_5": _metrics(y_test, proba, 0.5),
+                "selected_threshold": None,
+            },
+        }
+        print(f"      {name}: CV ROC-AUC={cv_scores.mean():.4f}")
+
+    # Загвар сонголт: CV ROC-AUC. Тэнцвэртэй үед recall-ийг илүүд үзнэ.
+    best_name = max(results, key=lambda n: (results[n]["cv_roc_auc_mean"], results[n]["holdout"]["at_0_5"]["recall"]))
+    best_model = fitted[best_name]
+
+    print("[3/6] Босго болон holdout үнэлгээ...")
+    # Босгыг зөвхөн train дээрх out-of-fold таамагаар сонгоно (test-ийг харахгүй).
+    oof = cross_val_predict(best_model, X_train, y_train, cv=cv, method="predict_proba", n_jobs=-1)[:, 1]
+    threshold = _best_threshold(y_train, oof)
+    for name in results:
+        results[name]["holdout"]["selected_threshold"] = _metrics(y_test, probas[name], threshold)
+    results[best_name]["selected"] = True
+    results[best_name]["selection_reason"] = (
+        "CV ROC-AUC хамгийн өндөр; F1-ийг хамгийн их болгох босгыг train-ийн "
+        "out-of-fold таамагаар сонгосон. Test өгөгдөл босго сонгоход ашиглагдаагүй."
+    )
+
+    print("[4/6] SHAP тайлбар тооцож байна...")
+    # SHAP-д зориулж тестийн 400 мөрийг тогтвортой сонгоно.
+    sample_n = min(400, len(X_test))
+    X_sample = X_test.sample(sample_n, random_state=RANDOM_STATE)
+    # XGBoost дээр TreeExplainer хурдан. Random Forest сонгогдвол мөн ажиллана.
+    explainer = shap.TreeExplainer(best_model)
+    global_shap = _plot_shap(explainer, X_sample)
+
+    print("[5/6] Тайлан, диаграм хадгалж байна...")
+    _plot_comparison(results)
+    _plot_curves(results, y_test, probas)
+    _plot_confusion(results)
+
+    model_name_map = {"random_forest": "Random Forest Classifier", "xgboost": "XGBoost Classifier"}
+    metadata = {
+        "project": "EarlySense",
+        "trained_at": _now(),
+        "dataset": profile,
+        "window_days": settings.prediction_window_days,
+        "target_definition": "final_result ∈ {Fail, Withdrawn} → 1; Pass, Distinction → 0",
+        "exclusion": "28 хоногийн дотор бүртгэлээс гарсан сурагчдыг сургалт/тестээс хассан",
+        "split": {"train_rows": int(len(X_train)), "test_rows": int(len(X_test)), "test_size": 0.2, "stratified": True, "random_state": RANDOM_STATE},
+        "features": FEATURE_COLUMNS,
+        "feature_labels_mn": FEATURE_LABELS_MN,
+        "models": results,
+        "selected_model": best_name,
+        "selected_model_name": model_name_map[best_name],
+        "threshold": threshold,
+        "risk_bands": {
+            "low": f"score < {settings.risk_moderate_at}",
+            "moderate": f"{settings.risk_moderate_at} ≤ score < {settings.risk_high_at}",
+            "high": f"score ≥ {settings.risk_high_at}",
+        },
+        "global_shap_top": global_shap,
+        "limitations": [
+            "OULAD нь нээлттэй их сургуулийн өгөгдөл бөгөөд Монголын сургуулийн сурагчдыг төлөөлөхгүй.",
+            "OULAD-д жинхэнэ ирцийн мэдээлэл байхгүй тул идэвхтэй өдрийн хувийг proxy болгосон.",
+            "Загварын оноо нь магадлал эсвэл онош биш; зөвхөн эрсдэлийн дохио.",
+            "28 хоногийн дотор сургуулиа орхисон тохиолдлыг хассан тул бодит орчны бүх тохиолдлыг төлөөлөхгүй.",
+            "2020 оноос өмнөх өгөгдөл тул одоогийн суралцах зан үйлд шууд шилжихгүй.",
+        ],
+    }
+    (REPORT_DIR / "metrics.json").write_text(
+        json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    settings.model_dir.mkdir(parents=True, exist_ok=True)
+    joblib.dump(fitted["random_forest"], settings.model_dir / "random_forest.joblib")
+    joblib.dump(fitted["xgboost"], settings.model_dir / "xgboost.joblib")
+    joblib.dump(best_model, settings.model_path)
+    settings.metadata_path.write_text(
+        json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+    # Гарын үсэг: /api/predict-д хэсэгчилсэн input ирэхэд ашиглах медиан.
+    defaults = X_train.median(numeric_only=True).round(4).to_dict()
+    (settings.model_dir / "feature_defaults.json").write_text(
+        json.dumps(defaults, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+    print("[6/6] Демо сурагчдын бодит таамаг + SHAP үүсгэж байна...")
+    raw = load_raw(settings.data_raw_dir)
+    demo = _build_demo_students(
+        frame=frame,
+        test_idx=X_test.index,
+        probas=probas[best_name],
+        explainer=explainer,
+        model_name=model_name_map[best_name],
+        threshold=threshold,
+        raw=raw,
+    )
+    (settings.data_processed_dir / "demo_students.json").write_text(
+        json.dumps(demo, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+    _write_markdown_report(metadata, results, best_name)
+    print("Дууслаа. Загвар:", settings.model_path)
+    print("Тайлан:", REPORT_DIR / "evaluation.md")
+    return metadata
+
+
+def _write_markdown_report(metadata: dict, results: dict, best_name: str) -> None:
+    """Хүн уншихад хялбар ML тайланг Markdown болгож бичнэ."""
+    lines = [
+        "# EarlySense — ML evaluation report",
+        "",
+        f"- Огноо: `{metadata['trained_at']}`",
+        f"- Өгөгдөл: OULAD (CC BY 4.0), {metadata['dataset']['rows']:,} мөр",
+        f"- 28 хоногийн цонх: `{metadata['window_days']}` хоног",
+        f"- Зорилтот: {metadata['target_definition']}",
+        f"- Сонгосон загвар: **{metadata['selected_model_name']}**",
+        f"- Босго: `{metadata['threshold']}`",
+        "",
+        "## Загварын харьцуулалт (holdout)",
+        "",
+        "| Загвар | CV ROC-AUC | Accuracy | Precision | Recall | F1 | ROC-AUC | PR-AUC |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for name, res in results.items():
+        m = res["holdout"]["selected_threshold"]
+        lines.append(
+            f"| {name} | {res['cv_roc_auc_mean']:.4f} | {m['accuracy']:.4f} | "
+            f"{m['precision']:.4f} | {m['recall']:.4f} | {m['f1']:.4f} | "
+            f"{m['roc_auc']:.4f} | {m['pr_auc']:.4f} |"
+        )
+    lines += [
+        "",
+        "## Сонголтын үндэслэл",
+        "",
+        results[best_name]["selection_reason"],
+        "",
+        "## Confusion matrix (сонгосон босго)",
+        "",
+    ]
+    for name, res in results.items():
+        cm = res["holdout"]["selected_threshold"]["confusion_matrix"]
+        lines.append(f"- **{name}**: TN={cm['tn']}, FP={cm['fp']}, FN={cm['fn']}, TP={cm['tp']}")
+    lines += [
+        "",
+        "## Глобал SHAP топ 10",
+        "",
+        "| Feature | Монгол нэр | mean |SHAP| |",
+        "|---|---|---:|",
+    ]
+    for item in metadata["global_shap_top"][:10]:
+        lines.append(f"| `{item['feature']}` | {item['label_mn']} | {item['mean_abs_shap']:.4f} |")
+    lines += [
+        "",
+        "## Хязгаарлалт",
+        "",
+    ] + [f"- {item}" for item in metadata["limitations"]] + [
+        "",
+        "## График файлууд",
+        "",
+        "- `model_comparison.png`",
+        "- `roc_pr_curves.png`",
+        "- `confusion_matrices.png`",
+        "- `shap_summary.png`",
+    ]
+    (REPORT_DIR / "evaluation.md").write_text("\n".join(lines), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    train()

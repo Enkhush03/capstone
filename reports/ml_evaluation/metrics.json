@@ -1,0 +1,284 @@
+{
+  "project": "EarlySense",
+  "trained_at": "2026-12-04T11:30:39+00:00",
+  "dataset": {
+    "rows": 27538,
+    "columns": 37,
+    "unique_students": 24839,
+    "target_positive": 12153,
+    "target_negative": 15385,
+    "target_positive_rate": 0.4413,
+    "missing_values": {
+      "date_unregistration": 22521,
+      "inactive_days": 1246,
+      "total_weight": 7521
+    },
+    "duplicate_rows": 0,
+    "courses": 22,
+    "feature_count": 29,
+    "source": "OULAD (Open University Learning Analytics Dataset)",
+    "window_days": 28,
+    "excluded_early_unregistration": true,
+    "raw_rows_student_info": 32593,
+    "raw_rows_vle_28d": 301723,
+    "raw_rows_assessments": 206,
+    "raw_rows_student_assessment": 173912,
+    "license": "CC BY 4.0 (OULAD, Kuzilek et al. 2017)"
+  },
+  "window_days": 28,
+  "target_definition": "final_result ∈ {Fail, Withdrawn} → 1; Pass, Distinction → 0",
+  "exclusion": "28 хоногийн дотор бүртгэлээс гарсан сурагчдыг сургалт/тестээс хассан",
+  "split": {
+    "train_rows": 22030,
+    "test_rows": 5508,
+    "test_size": 0.2,
+    "stratified": true,
+    "random_state": 42
+  },
+  "features": [
+    "total_clicks",
+    "active_days",
+    "inactive_days",
+    "mean_daily_clicks",
+    "max_daily_clicks",
+    "click_std",
+    "week_1_clicks",
+    "week_2_clicks",
+    "week_3_clicks",
+    "week_4_clicks",
+    "click_trend_w1_w2",
+    "click_trend_w3_w4",
+    "week34_vs_week12",
+    "activity_decline_ratio",
+    "active_days_last14",
+    "inactive_last14",
+    "last_activity_day",
+    "days_since_last_activity",
+    "n_due_28",
+    "n_submitted_28",
+    "missed_28",
+    "submit_rate_28",
+    "avg_score_28",
+    "min_score_28",
+    "weighted_score_28",
+    "late_days_mean",
+    "has_score",
+    "studied_credits",
+    "num_of_prev_attempts"
+  ],
+  "feature_labels_mn": {
+    "total_clicks": "Нийт үйлдлийн тоо (28 хоног)",
+    "active_days": "Идэвхтэй өдрийн тоо",
+    "inactive_days": "Идэвхгүй өдрийн тоо",
+    "mean_daily_clicks": "Өдрийн дундаж үйлдэл",
+    "max_daily_clicks": "Хамгийн идэвхтэй өдрийн үйлдэл",
+    "click_std": "Идэвхийн хэлбэлзэл",
+    "week_1_clicks": "1 дэх долоо хоногийн үйлдэл",
+    "week_2_clicks": "2 дахь долоо хоногийн үйлдэл",
+    "week_3_clicks": "3 дахь долоо хоногийн үйлдэл",
+    "week_4_clicks": "4 дэх долоо хоногийн үйлдэл",
+    "click_trend_w1_w2": "1→2 долоо хоногийн өөрчлөлт",
+    "click_trend_w3_w4": "3→4 долоо хоногийн өөрчлөлт",
+    "week34_vs_week12": "3–4 ба 1–2 долоо хоногийн зөрүү",
+    "activity_decline_ratio": "Идэвхийн бууралтын харьцаа",
+    "active_days_last14": "Сүүлийн 14 хоногийн идэвхтэй өдөр",
+    "inactive_last14": "Сүүлийн 14 хоногийн идэвхгүй өдөр",
+    "last_activity_day": "Сүүлд идэвхтэй байсан өдөр",
+    "days_since_last_activity": "Сүүлийн идэвхээс хойш өнгөрсөн хоног",
+    "n_due_28": "28 хоногт дуусах үнэлгээний тоо",
+    "n_submitted_28": "Илгээсэн үнэлгээний тоо",
+    "missed_28": "Хоцорсон/илгээгээгүй үнэлгээ",
+    "submit_rate_28": "Үнэлгээ илгээх хувь",
+    "avg_score_28": "Дундаж оноо (28 хоног)",
+    "min_score_28": "Хамгийн бага оноо",
+    "weighted_score_28": "Жинлэсэн дундаж оноо",
+    "late_days_mean": "Хоцорсон хоногийн дундаж",
+    "has_score": "Оноо бүртгэгдсэн эсэх",
+    "studied_credits": "Сурч буй кредит",
+    "num_of_prev_attempts": "Өмнөх оролдлогын тоо"
+  },
+  "models": {
+    "random_forest": {
+      "cv_roc_auc_mean": 0.7431,
+      "cv_roc_auc_std": 0.0053,
+      "holdout": {
+        "at_0_5": {
+          "threshold": 0.5,
+          "accuracy": 0.6861,
+          "precision": 0.6722,
+          "recall": 0.5636,
+          "f1": 0.6131,
+          "roc_auc": 0.7399,
+          "pr_auc": 0.7169,
+          "confusion_matrix": {
+            "tn": 2409,
+            "fp": 668,
+            "fn": 1061,
+            "tp": 1370
+          },
+          "support": {
+            "negative": 3077,
+            "positive": 2431
+          }
+        },
+        "selected_threshold": {
+          "threshold": 0.37,
+          "accuracy": 0.6425,
+          "precision": 0.57,
+          "recall": 0.7738,
+          "f1": 0.6564,
+          "roc_auc": 0.7399,
+          "pr_auc": 0.7169,
+          "confusion_matrix": {
+            "tn": 1658,
+            "fp": 1419,
+            "fn": 550,
+            "tp": 1881
+          },
+          "support": {
+            "negative": 3077,
+            "positive": 2431
+          }
+        }
+      }
+    },
+    "xgboost": {
+      "cv_roc_auc_mean": 0.7487,
+      "cv_roc_auc_std": 0.0052,
+      "holdout": {
+        "at_0_5": {
+          "threshold": 0.5,
+          "accuracy": 0.6934,
+          "precision": 0.6649,
+          "recall": 0.6154,
+          "f1": 0.6392,
+          "roc_auc": 0.7518,
+          "pr_auc": 0.7286,
+          "confusion_matrix": {
+            "tn": 2323,
+            "fp": 754,
+            "fn": 935,
+            "tp": 1496
+          },
+          "support": {
+            "negative": 3077,
+            "positive": 2431
+          }
+        },
+        "selected_threshold": {
+          "threshold": 0.37,
+          "accuracy": 0.6387,
+          "precision": 0.5639,
+          "recall": 0.8009,
+          "f1": 0.6618,
+          "roc_auc": 0.7518,
+          "pr_auc": 0.7286,
+          "confusion_matrix": {
+            "tn": 1571,
+            "fp": 1506,
+            "fn": 484,
+            "tp": 1947
+          },
+          "support": {
+            "negative": 3077,
+            "positive": 2431
+          }
+        }
+      },
+      "selected": true,
+      "selection_reason": "CV ROC-AUC хамгийн өндөр; F1-ийг хамгийн их болгох босгыг train-ийн out-of-fold таамагаар сонгосон. Test өгөгдөл босго сонгоход ашиглагдаагүй."
+    }
+  },
+  "selected_model": "xgboost",
+  "selected_model_name": "XGBoost Classifier",
+  "threshold": 0.37,
+  "risk_bands": {
+    "low": "score < 0.35",
+    "moderate": "0.35 ≤ score < 0.6",
+    "high": "score ≥ 0.6"
+  },
+  "global_shap_top": [
+    {
+      "feature": "weighted_score_28",
+      "label_mn": "Жинлэсэн дундаж оноо",
+      "mean_abs_shap": 0.2651
+    },
+    {
+      "feature": "active_days",
+      "label_mn": "Идэвхтэй өдрийн тоо",
+      "mean_abs_shap": 0.1879
+    },
+    {
+      "feature": "studied_credits",
+      "label_mn": "Сурч буй кредит",
+      "mean_abs_shap": 0.1787
+    },
+    {
+      "feature": "avg_score_28",
+      "label_mn": "Дундаж оноо (28 хоног)",
+      "mean_abs_shap": 0.1764
+    },
+    {
+      "feature": "submit_rate_28",
+      "label_mn": "Үнэлгээ илгээх хувь",
+      "mean_abs_shap": 0.1453
+    },
+    {
+      "feature": "num_of_prev_attempts",
+      "label_mn": "Өмнөх оролдлогын тоо",
+      "mean_abs_shap": 0.1108
+    },
+    {
+      "feature": "week_4_clicks",
+      "label_mn": "4 дэх долоо хоногийн үйлдэл",
+      "mean_abs_shap": 0.1062
+    },
+    {
+      "feature": "week_2_clicks",
+      "label_mn": "2 дахь долоо хоногийн үйлдэл",
+      "mean_abs_shap": 0.0955
+    },
+    {
+      "feature": "last_activity_day",
+      "label_mn": "Сүүлд идэвхтэй байсан өдөр",
+      "mean_abs_shap": 0.092
+    },
+    {
+      "feature": "active_days_last14",
+      "label_mn": "Сүүлийн 14 хоногийн идэвхтэй өдөр",
+      "mean_abs_shap": 0.078
+    },
+    {
+      "feature": "max_daily_clicks",
+      "label_mn": "Хамгийн идэвхтэй өдрийн үйлдэл",
+      "mean_abs_shap": 0.0762
+    },
+    {
+      "feature": "click_trend_w3_w4",
+      "label_mn": "3→4 долоо хоногийн өөрчлөлт",
+      "mean_abs_shap": 0.0758
+    },
+    {
+      "feature": "late_days_mean",
+      "label_mn": "Хоцорсон хоногийн дундаж",
+      "mean_abs_shap": 0.0715
+    },
+    {
+      "feature": "week34_vs_week12",
+      "label_mn": "3–4 ба 1–2 долоо хоногийн зөрүү",
+      "mean_abs_shap": 0.067
+    },
+    {
+      "feature": "min_score_28",
+      "label_mn": "Хамгийн бага оноо",
+      "mean_abs_shap": 0.0657
+    }
+  ],
+  "limitations": [
+    "OULAD нь нээлттэй их сургуулийн өгөгдөл бөгөөд Монголын сургуулийн сурагчдыг төлөөлөхгүй.",
+    "OULAD-д жинхэнэ ирцийн мэдээлэл байхгүй тул идэвхтэй өдрийн хувийг proxy болгосон.",
+    "Загварын score нь магадлал эсвэл онош биш; зөвхөн эрсдэлийн дохио.",
+    "28 хоногийн дотор сургуулиа орхисон тохиолдлыг хассан тул бодит орчны бүх тохиолдлыг төлөөлөхгүй.",
+    "2020 оноос өмнөх өгөгдөл тул одоогийн суралцах зан үйлд шууд шилжихгүй."
+  ]
+}

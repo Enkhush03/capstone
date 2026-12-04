@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Insights — EarlySense</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/tokens.css">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link rel="stylesheet" href="/styles/layout.css">
+  <link rel="stylesheet" href="/styles/components.css">
+  <link rel="stylesheet" href="/styles/pages.css">
+</head>
+<body>
+  <div id="app" data-page="insights">
+    <div id="page-content">
+      <header class="page-head">
+        <div>
+          <span class="page-kicker"><i data-lucide="brain-circuit" class="icon"></i>Тайлбартай AI</span>
+          <h1 class="page-title">AI Insights</h1>
+          <p class="page-subtitle">
+            Загварын таамаг, SHAP тайлбар, загварын үнэлгээг нэг дор харна.
+            Бүх тоо нь бодит OULAD өгөгдөл дээр суралцсан XGBoost загварын гаралт.
+          </p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-secondary" href="/pages/students.html">
+            <i data-lucide="users" class="icon"></i>Сурагчид
+          </a>
+          <a class="btn btn-primary" href="/pages/assistant.html" id="ask-ai-link">
+            <i data-lucide="sparkles" class="icon"></i>AI-аас асуух
+          </a>
+        </div>
+      </header>
+
+      <!-- Сурагч сонгох -->
+      <section class="card filter-card" aria-label="Сурагч сонгох">
+        <div class="filter-bar">
+          <div class="field search">
+            <label class="label" for="student-select">Сурагч сонгох</label>
+            <select class="select" id="student-select">
+              <option value="">Ачаалж байна…</option>
+            </select>
+          </div>
+          <div class="field" style="min-width:auto">
+            <span class="label">28 хоногийн цонх</span>
+            <span class="badge badge-navy" style="min-height:42px;padding:0 12px">
+              <i data-lucide="calendar-range" class="icon"></i>1–4 дэх долоо хоног
+            </span>
+          </div>
+        </div>
+        <p class="hint mt-4">
+          Сурагч сонгоход тухайн сурагчийн хамгийн сүүлийн таамаг болон SHAP тайлбар харагдана.
+        </p>
+      </section>
+
+      <!-- Загварын үнэлгээ -->
+      <section class="grid grid-4 mt-6" id="model-kpis" aria-label="Загварын үнэлгээ">
+        <article class="card kpi"><div class="skeleton" style="height:24px;width:60%"></div><div class="skeleton" style="height:34px;width:40%"></div></article>
+        <article class="card kpi"><div class="skeleton" style="height:24px;width:60%"></div><div class="skeleton" style="height:34px;width:40%"></div></article>
+        <article class="card kpi"><div class="skeleton" style="height:24px;width:60%"></div><div class="skeleton" style="height:34px;width:40%"></div></article>
+        <article class="card kpi"><div class="skeleton" style="height:24px;width:60%"></div><div class="skeleton" style="height:34px;width:40%"></div></article>
+      </section>
+
+      <!-- Сурагчийн эрсдэл + SHAP -->
+      <div class="grid grid-main-2 mt-6" id="student-insight" style="align-items:start" aria-live="polite">
+        <article class="card" id="risk-card">
+          <div class="loading-block"><div class="skeleton" style="height:220px"></div></div>
+        </article>
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">SHAP тайлбар</h2>
+              <p class="card-sub">Ямар шинж таамагт хэрхэн нөлөөлсөн</p>
+            </div>
+            <span class="badge badge-outline">Топ 10</span>
+          </div>
+          <div class="chart-legend" style="margin-top:-8px;margin-bottom:14px">
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--risk-high)"></span>Эрсдэл нэмэгдүүлнэ</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:var(--sage-dark)"></span>Эрсдэл бууруулна</span>
+          </div>
+          <div id="shap-list">
+            <div class="loading-block"><div class="skeleton" style="height:36px"></div><div class="skeleton" style="height:36px"></div><div class="skeleton" style="height:36px"></div></div>
+          </div>
+          <p class="method-note mt-4" id="shap-note"></p>
+        </article>
+      </div>
+
+      <!-- Глобал SHAP + загварын харьцуулалт -->
+      <div class="grid grid-2 mt-6">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Загварын ерөнхий SHAP</h2>
+              <p class="card-sub">Бүх сурагчид дунджаар хамгийн нөлөөтэй шинжүүд</p>
+            </div>
+          </div>
+          <div class="chart-box" id="global-shap-chart"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Загварын харьцуулалт</h2>
+              <p class="card-sub">Random Forest vs XGBoost — ижил өгөгдөл, ижил хуваалт</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table comparison-table" id="comparison-table">
+              <thead>
+                <tr><th>Загвар</th><th class="num">ROC-AUC</th><th class="num">Эрсдэл илрүүлэх</th><th class="num">Нарийвчлал</th><th class="num">F1 оноо</th></tr>
+              </thead>
+              <tbody><tr><td colspan="5"><div class="skeleton" style="height:30px"></div></td></tr></tbody>
+            </table>
+          </div>
+          <p class="method-note mt-4">
+            <strong>Сонгосон:</strong> XGBoost. Recall-ийг илүүд үзсэн —
+            эрсдэлтэй сурагчийг алдах нь илүү үнэтэй алдаа гэж үзсэн.
+          </p>
+        </article>
+      </div>
+
+      <!-- Confusion matrix + арга зүй -->
+      <div class="grid grid-main mt-6">
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Confusion matrix</h2>
+              <p class="card-sub" id="cm-sub">Тусгаар тестийн үр дүн</p>
+            </div>
+          </div>
+          <div class="metric-grid" id="confusion-grid">
+            <div class="skeleton" style="height:74px"></div>
+            <div class="skeleton" style="height:74px"></div>
+            <div class="skeleton" style="height:74px"></div>
+            <div class="skeleton" style="height:74px"></div>
+          </div>
+          <p class="method-note mt-4" id="cm-note"></p>
+        </article>
+
+        <article class="card card-cream">
+          <div class="card-head">
+            <h2 class="card-title">Арга зүй ба хязгаар</h2>
+          </div>
+          <dl class="meta-list" id="method-list"></dl>
+        </article>
+      </div>
+
+      <!-- Баталгаажуулалтын зурагнууд -->
+      <section class="card mt-6" aria-label="Загварын баталгаа">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Загварын баталгаа</h2>
+            <p class="card-sub">`python -m ml.train_model` ажиллуулахад үүссэн бодит графикууд</p>
+          </div>
+          <span class="badge badge-neutral"><i data-lucide="file-check-2" class="icon"></i>reports/ml_evaluation</span>
+        </div>
+        <div class="grid grid-2">
+          <figure style="margin:0">
+            <img src="/assets/reports/model_comparison.png" alt="Random Forest ба XGBoost загварын харьцуулалтын график" loading="lazy" style="border-radius:var(--radius-md);border:1px solid var(--border)">
+            <figcaption class="hint mt-4">Загварын харьцуулалт (Accuracy, Precision, Recall, F1, ROC-AUC)</figcaption>
+          </figure>
+          <figure style="margin:0">
+            <img src="/assets/reports/roc_pr_curves.png" alt="ROC ба Precision-Recall муруй" loading="lazy" style="border-radius:var(--radius-md);border:1px solid var(--border)">
+            <figcaption class="hint mt-4">ROC ба Precision-Recall муруй</figcaption>
+          </figure>
+          <figure style="margin:0">
+            <img src="/assets/reports/confusion_matrices.png" alt="Confusion matrix-ууд" loading="lazy" style="border-radius:var(--radius-md);border:1px solid var(--border)">
+            <figcaption class="hint mt-4">Загвар бүрийн confusion matrix</figcaption>
+          </figure>
+          <figure style="margin:0">
+            <img src="/assets/reports/shap_summary.png" alt="SHAP summary график" loading="lazy" style="border-radius:var(--radius-md);border:1px solid var(--border)">
+            <figcaption class="hint mt-4">SHAP summary — шинжүүдийн нөлөө</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <p class="method-note mt-6" id="footer-note">
+        Эдгээр үзүүлэлт нь түүхэн OULAD өгөгдөл дээрх загварын чанар. Монголын сургуулийн
+        бодит орчинд ашиглахын өмнө дахин сургалт, шударга байдлын аудит шаардлагатай.
+      </p>
+    </div>
+  </div>
+
+  <script src="/assets/vendor/chart.umd.min.js" defer></script>
+  <script src="/assets/vendor/lucide.min.js" defer></script>
+  <script src="/scripts/api.js" defer></script>
+  <script src="/scripts/app.js" defer></script>
+  <script src="/scripts/insights.js" defer></script>
+</body>
+</html>

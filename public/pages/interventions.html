@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Интервенц — EarlySense</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/tokens.css">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link rel="stylesheet" href="/styles/layout.css">
+  <link rel="stylesheet" href="/styles/components.css">
+  <link rel="stylesheet" href="/styles/pages.css">
+</head>
+<body>
+  <div id="app" data-page="interventions">
+    <div id="page-content">
+      <header class="page-head">
+        <div>
+          <span class="page-kicker"><i data-lucide="hand-heart" class="icon"></i>Дэмжлэгийн хяналт</span>
+          <h1 class="page-title">Интервенц</h1>
+          <p class="page-subtitle">
+            Сурагч бүрийн дэмжлэгийн алхмыг төлөвлөж, явц, үр дүнг хянана.
+            Энэ нь багшийн шийдвэрийг бүртгэх хэрэгсэл, автомат шийдвэр биш.
+          </p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-primary" id="new-intervention" type="button">
+            <i data-lucide="plus" class="icon"></i>Шинэ интервенц
+          </button>
+        </div>
+      </header>
+
+      <div class="callout callout-warn mb-4">
+        <i data-lucide="info" class="icon"></i>
+        <span>
+          <strong>Демо бичлэг:</strong> эхний интервенц, тэмдэглэлүүд нь демо зориулалттай.
+          Шинээр үүсгэсэн бичлэг таны локал SQLite DB-д хадгалагдана.
+        </span>
+      </div>
+
+      <!-- Тоолол -->
+      <section class="grid grid-4" id="intervention-kpis" aria-label="Интервенцийн тоолол">
+        <article class="card kpi"><div class="skeleton" style="height:34px;width:50%"></div><div class="skeleton" style="height:14px;width:70%"></div></article>
+        <article class="card kpi"><div class="skeleton" style="height:34px;width:50%"></div><div class="skeleton" style="height:14px;width:70%"></div></article>
+        <article class="card kpi"><div class="skeleton" style="height:34px;width:50%"></div><div class="skeleton" style="height:14px;width:70%"></div></article>
+        <article class="card kpi"><div class="skeleton" style="height:34px;width:50%"></div><div class="skeleton" style="height:14px;width:70%"></div></article>
+      </section>
+
+      <div class="row-between mt-6">
+        <p class="hint" id="board-note">Ачаалж байна…</p>
+        <div class="tabs" role="tablist" aria-label="Харах горим">
+          <button class="tab active" type="button" role="tab" aria-selected="true" data-view="all">Бүгд</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-view="open">Нээлттэй</button>
+          <button class="tab" type="button" role="tab" aria-selected="false" data-view="completed">Дууссан</button>
+        </div>
+      </div>
+
+      <section class="kanban mt-4" id="kanban" aria-label="Интервенцийн самбар">
+        <div class="kanban-col"><div class="kanban-empty">Ачаалж байна…</div></div>
+      </section>
+
+      <div class="callout callout-plain mt-6">
+        <i data-lucide="shield-check" class="icon"></i>
+        <span>
+          Интервенцийн тэмдэглэлд эмнэлгийн онош, гутаан доромжлол, шаардлагагүй хувийн
+          мэдээлэл бүү бичээрэй. Зөвхөн боловсролын дэмжлэгт шаардлагатай мэдээллийг хадгална.
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Шинэ интервенц -->
+  <div class="modal-backdrop" id="create-modal" role="dialog" aria-modal="true" aria-labelledby="create-title">
+    <div class="modal lg">
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title" id="create-title">Шинэ интервенц</h2>
+          <p class="modal-sub">Сурагч сонгож, дэмжлэгийн эхний алхмаа тодорхойлно.</p>
+        </div>
+        <button class="modal-close" type="button" data-close="create-modal" aria-label="Хаах"><i data-lucide="x" class="icon"></i></button>
+      </div>
+      <form id="create-form" class="stack-sm">
+        <div class="field">
+          <label class="label" for="create-student">Сурагч</label>
+          <select class="select" id="create-student" required>
+            <option value="">Ачаалж байна…</option>
+          </select>
+        </div>
+        <div class="grid grid-2">
+          <div class="field">
+            <label class="label" for="create-type">Төрөл</label>
+            <select class="select" id="create-type">
+              <option>Ярилцлага</option>
+              <option>Имэйл холбоо</option>
+              <option>Хичээлийн дэмжлэг</option>
+              <option>Цагийн төлөвлөлт</option>
+              <option>Follow-up уулзалт</option>
+              <option>Эцэг эхтэй холбоо</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="create-status">Статус</label>
+            <select class="select" id="create-status">
+              <option value="planned">Төлөвлөсөн</option>
+              <option value="in_progress">Явагдаж байна</option>
+              <option value="requires_follow_up">Дахин холбогдох</option>
+              <option value="completed">Дууссан</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label class="label" for="create-desc">Тайлбар</label>
+          <textarea class="textarea" id="create-desc" minlength="5" maxlength="4000" required
+                    placeholder="Ямар дэмжлэг үзүүлэх, хэзээ, хэрхэн хийхээ товч бичнэ үү…"></textarea>
+        </div>
+        <div class="field">
+          <label class="label" for="create-date">Follow-up огноо (заавал биш)</label>
+          <input class="input" id="create-date" type="date">
+        </div>
+        <p class="error-text" id="create-error" role="alert"></p>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" type="button" data-close="create-modal">Болих</button>
+          <button class="btn btn-primary" type="submit" id="create-submit">
+            <i data-lucide="check" class="icon"></i>Хадгалах
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Интервенцийн дэлгэрэнгүй -->
+  <div class="modal-backdrop" id="detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="modal lg">
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title" id="detail-title">Интервенцийн дэлгэрэнгүй</h2>
+          <p class="modal-sub" id="detail-sub">—</p>
+        </div>
+        <button class="modal-close" type="button" data-close="detail-modal" aria-label="Хаах"><i data-lucide="x" class="icon"></i></button>
+      </div>
+      <form id="detail-form" class="stack-sm">
+        <div class="grid grid-2">
+          <div class="field">
+            <label class="label" for="detail-status">Статус</label>
+            <select class="select" id="detail-status">
+              <option value="planned">Төлөвлөсөн</option>
+              <option value="in_progress">Явагдаж байна</option>
+              <option value="requires_follow_up">Дахин холбогдох</option>
+              <option value="completed">Дууссан</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="detail-date">Follow-up огноо</label>
+            <input class="input" id="detail-date" type="date">
+          </div>
+        </div>
+        <div class="field">
+          <label class="label" for="detail-desc">Тайлбар</label>
+          <textarea class="textarea" id="detail-desc" minlength="5" maxlength="4000"></textarea>
+        </div>
+        <div class="field">
+          <label class="label" for="detail-outcome">Үр дүн / тэмдэглэл</label>
+          <textarea class="textarea" id="detail-outcome" maxlength="4000"
+                    placeholder="Хийсэн алхам, сурагчийн хариу, дараагийн алхам…"></textarea>
+        </div>
+        <p class="error-text" id="detail-error" role="alert"></p>
+        <div class="modal-actions">
+          <a class="btn btn-secondary" id="detail-profile" href="#">
+            <i data-lucide="user-round" class="icon"></i>Сурагчийн профайл
+          </a>
+          <button class="btn btn-primary" type="submit" id="detail-submit">
+            <i data-lucide="save" class="icon"></i>Шинэчлэх
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/assets/vendor/lucide.min.js" defer></script>
+  <script src="/scripts/api.js" defer></script>
+  <script src="/scripts/app.js" defer></script>
+  <script src="/scripts/interventions.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,342 @@
+"""
+EarlySense — API-ийн интеграцийн тестүүд.
+
+Эдгээр тест нь бодит FastAPI апп, бодит ML загвар, бодит SQLite DB-г
+ашиглана. Зорилго: гол endpoint бүр 200/4xx зөв буцааж, өгөгдлийн
+бүтэц (schema) хүлээгдэж байгаагаар ирж байгааг шалгах.
+"""
+from __future__ import annotations
+
+from config import settings
+
+
+def test_health_ok(client):
+    response = client.get("/api/health")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert body["app"] == "EarlySense"
+    assert body["ml_ready"] is True
+    assert body["database"] == "sqlite"
+
+
+def test_protected_endpoint_requires_token(client):
+    response = client.get("/api/students")
+    assert response.status_code == 401
+
+
+def test_bad_token_rejected(client):
+    response = client.get(
+        "/api/students", headers={"Authorization": "Bearer not-a-real-token"}
+    )
+    assert response.status_code == 401
+
+
+def test_demo_login_rejects_unknown_email(client):
+    response = client.post(
+        "/api/auth/demo-login", json={"email": "no-such-teacher@example.com"}
+    )
+    assert response.status_code == 401
+
+
+def test_demo_login_and_me(client, auth_headers):
+    me = client.get("/api/auth/me", headers=auth_headers)
+    assert me.status_code == 200
+    body = me.json()
+    assert body["email"] == settings.demo_teacher_email
+    assert body["role"] in {"teacher", "admin"}
+
+
+def test_meta_contains_model_and_genai(client, auth_headers):
+    response = client.get("/api/meta", headers=auth_headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["app"] == "EarlySense"
+    assert body["model"]["name"]  # Загварын нэр хоосон биш
+    assert body["model"]["features"] > 0
+    assert body["genai"]["mode"] in {"live", "offline"}
+    assert "high_at" in body["risk_bands"]
+
+
+def test_dashboard_shape(client, auth_headers):
+    response = client.get("/api/dashboard", headers=auth_headers)
+    assert response.status_code == 200
+    body = response.json()
+    for key in (
+        "metrics",
+        "risk_distribution",
+        "weekly_trend",
+        "intervention_status",
+        "alerts",
+        "recent_predictions",
+    ):
+        assert key in body, f"dashboard дотор '{key}' байх ёстой"
+
+
+def test_students_list_filters_and_pagination(client, auth_headers):
+    response = client.get(
+        "/api/students?page=1&page_size=5&sort=risk_desc", headers=auth_headers
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["page"] == 1
+    assert len(body["items"]) <= 5
+    assert body["total"] >= 1
+    assert "courses" in body
+
+    high = client.get("/api/students?risk=high&page_size=50", headers=auth_headers).json()
+    assert all(item["risk_category"] == "high" for item in high["items"])
+
+
+def test_students_invalid_risk_filter_rejected(client, auth_headers):
+    response = client.get("/api/students?risk=critical", headers=auth_headers)
+    assert response.status_code == 422
+
+
+def test_student_profile_and_404(client, auth_headers, first_student):
+    response = client.get(f"/api/students/{first_student['id']}", headers=auth_headers)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == first_student["id"]
+    assert body["prediction"]["risk_score"] is not None
+    assert "assessment_summary" in body
+    assert "attendance_note" in body
+
+    missing = client.get("/api/students/oulad-does-not-exist", headers=auth_headers)
+    assert missing.status_code == 404
+
+
+def test_student_notes_create(client, auth_headers, first_student):
+    student_id = first_student["id"]
+    created = client.post(
+        f"/api/students/{student_id}/notes",
+        headers=auth_headers,
+        json={"note": "Тестийн тэмдэглэл — API QA."},
+    )
+    assert created.status_code == 200
+    assert created.json()["ok"] is True
+
+    listed = client.get(f"/api/students/{student_id}/notes", headers=auth_headers)
+    assert listed.status_code == 200
+    notes = listed.json()["items"]
+    assert any("API QA" in (n.get("note") or "") for n in notes)
+
+
+def test_insights_model_and_student(client, auth_headers, first_student):
+    model_only = client.get("/api/insights", headers=auth_headers)
+    assert model_only.status_code == 200
+    block = model_only.json()["model"]
+    assert block["available"] is True
+    assert 0.5 <= block["roc_auc"] <= 1.0
+
+    with_student = client.get(
+        f"/api/insights?student_id={first_student['id']}", headers=auth_headers
+    )
+    assert with_student.status_code == 200
+    assert with_student.json()["student"]["id"] == first_student["id"]
+
+
+def test_predict_returns_real_model_output(client, auth_headers, first_student):
+    response = client.post(
+        "/api/predict", headers=auth_headers, json={"student_id": first_student["id"]}
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert 0.0 <= body["risk_score"] <= 1.0
+    assert body["risk_category"] in {"low", "moderate", "high"}
+    assert body["model_name"]
+    assert isinstance(body["contributing_features"], list)
+    assert body["contributing_features"], "SHAP тайлбар хоосон байх ёсгүй"
+
+
+def test_predict_is_repeatable_and_keeps_signed_trends(client, auth_headers):
+    """
+    Ижил сурагчийг дахин таамаглахад ижил score гарах ёстой.
+    Долоо хоногийн сөрөг зөрүү (trend) хадгалагдах ёстой — 0 болж хайчлагдахгүй.
+    """
+    student_id = "oulad-fff-2013b-160193"
+    payload = {"student_id": student_id}
+
+    first = client.post("/api/predict", headers=auth_headers, json=payload)
+    second = client.post("/api/predict", headers=auth_headers, json=payload)
+    assert first.status_code == 200 and second.status_code == 200
+
+    a, b = first.json(), second.json()
+    assert a["risk_score"] == b["risk_score"]
+    assert a["features_used"] == b["features_used"]
+    assert a["features_used"]["click_trend_w3_w4"] < 0
+    assert a["features_used"]["week34_vs_week12"] < 0
+
+
+def test_predict_missing_input_is_422(client, auth_headers):
+    response = client.post("/api/predict", headers=auth_headers, json={})
+    assert response.status_code == 422
+
+
+def test_intervention_lifecycle(client, auth_headers, first_student):
+    student_id = first_student["id"]
+    created = client.post(
+        "/api/interventions",
+        headers=auth_headers,
+        json={
+            "student_id": student_id,
+            "intervention_type": "Ярилцлага",
+            "description": "QA тестийн интервенц — 7 хоногийн дэмжлэг.",
+            "status": "planned",
+            "follow_up_date": "2026-12-11",
+        },
+    )
+    assert created.status_code == 200, created.text
+    intervention = created.json()["intervention"]
+    assert intervention["status"] == "planned"
+
+    updated = client.patch(
+        f"/api/interventions/{intervention['id']}",
+        headers=auth_headers,
+        json={"status": "in_progress", "outcome": "QA: эхний ярилцлага хийгдсэн."},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["intervention"]["status"] == "in_progress"
+
+    listed = client.get(
+        f"/api/interventions?student_id={student_id}", headers=auth_headers
+    )
+    assert listed.status_code == 200
+    assert listed.json()["counts"]["in_progress"] >= 1
+
+
+def test_intervention_invalid_status_rejected(client, auth_headers, first_student):
+    response = client.post(
+        "/api/interventions",
+        headers=auth_headers,
+        json={
+            "student_id": first_student["id"],
+            "intervention_type": "Ярилцлага",
+            "description": "Буруу статустай хүсэлт.",
+            "status": "unknown",
+        },
+    )
+    assert response.status_code == 422
+
+
+def test_assistant_offline_fallback(client, auth_headers, first_student):
+    response = client.post(
+        "/api/assistant/chat",
+        headers=auth_headers,
+        json={
+            "student_id": first_student["id"],
+            "message": "Энэ сурагчид ямар дэмжлэг үзүүлэх вэ?",
+            "history": [],
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    # Түлхүүр байхгүй орчинд offline байх ёстой.
+    if body["mode"] == "offline":
+        assert body["provider"] == "offline-template"
+        assert "GenAI" in body.get("disclosure", "") or body.get("disclosure")
+    assert len(body["reply"]) > 20
+
+
+def test_settings_profile_get_and_update(client, auth_headers):
+    current = client.get("/api/settings/profile", headers=auth_headers)
+    assert current.status_code == 200
+    original = current.json()
+
+    updated = client.patch(
+        "/api/settings/profile",
+        headers=auth_headers,
+        json={
+            "full_name": original["full_name"],
+            "language": "mn",
+            "notify_risk": not original["notify_risk"],
+        },
+    )
+    assert updated.status_code == 200
+    assert updated.json()["profile"]["notify_risk"] == (not original["notify_risk"])
+
+    # Буцааж сэргээнэ (бусад тестэд нөлөөлөхгүй).
+    client.patch(
+        "/api/settings/profile",
+        headers=auth_headers,
+        json={
+            "full_name": original["full_name"],
+            "language": original["language"],
+            "notify_risk": original["notify_risk"],
+        },
+    )
+
+
+def test_security_headers_present(client):
+    response = client.get("/api/health")
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert "Content-Security-Policy" in response.headers
+
+
+def test_static_frontend_served(client):
+    index = client.get("/index.html")
+    assert index.status_code == 200
+    assert "EarlySense" in index.text
+
+    for page in (
+        "dashboard.html",
+        "students.html",
+        "student.html",
+        "insights.html",
+        "assistant.html",
+        "interventions.html",
+        "settings.html",
+    ):
+        response = client.get(f"/pages/{page}")
+        assert response.status_code == 200, f"{page} сервлэгдэх ёстой"
+
+
+def test_admin_sees_all_students(client):
+    """
+    Админ бүх багшийн сурагчийг харна. Демо DB-д админ байхгүй тул
+    тест өөрөө түр админ профайл үүсгэнэ (зөвхөн тестийн DB-д).
+    """
+    from backend.services import db
+
+    with db.connect() as conn:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO profiles
+                (id, full_name, email, role, language, notify_risk, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                "teacher-admin-test",
+                "Тест Админ",
+                "admin@earlysense.mn",
+                "admin",
+                "mn",
+                1,
+                "2026-01-01T00:00:00",
+                "2026-01-01T00:00:00",
+            ),
+        )
+
+    login = client.post(
+        "/api/auth/demo-login", json={"email": "admin@earlysense.mn"}
+    )
+    assert login.status_code == 200, login.text
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    listing = client.get("/api/students?page_size=1", headers=headers)
+    assert listing.status_code == 200
+    assert listing.json()["total"] == 72
+
+    dash = client.get("/api/dashboard", headers=headers)
+    assert dash.status_code == 200
+    assert dash.json()["metrics"]["total_students"] == 72
+
+    # Багш хэвээр зөвхөн өөрийн сурагчдыг харна.
+    teacher_view = client.get(
+        "/api/students?page_size=1",
+        headers={"Authorization": "Bearer " + client.post(
+            "/api/auth/demo-login", json={"email": settings.demo_teacher_email}
+        ).json()["access_token"]},
+    )
+    assert teacher_view.json()["total"] == 72  # бүх 72 сурагч нэг багшид хамаарна

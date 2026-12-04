@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI туслах — EarlySense</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/tokens.css">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link rel="stylesheet" href="/styles/layout.css">
+  <link rel="stylesheet" href="/styles/components.css">
+  <link rel="stylesheet" href="/styles/pages.css">
+</head>
+<body>
+  <div id="app" data-page="assistant">
+    <div id="page-content">
+      <header class="page-head">
+        <div>
+          <span class="page-kicker"><i data-lucide="sparkles" class="icon"></i>Харилцааны дэмжлэг</span>
+          <h1 class="page-title">AI туслах</h1>
+          <p class="page-subtitle">
+            Багшид зориулсан харилцааны санал: мессеж, имэйл, ярилцлагын асуулт,
+            интервенцийн төлөвлөгөө. AI нь зөвхөн санал өгнө; эцсийн шийдвэрийг та гаргана.
+          </p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-secondary" href="/pages/insights.html" id="insights-link">
+            <i data-lucide="scan-search" class="icon"></i>SHAP тайлбар
+          </a>
+        </div>
+      </header>
+
+      <!-- AI горимын тодорхой мэдэгдэл -->
+      <div class="callout callout-warn mb-4" id="mode-banner" role="note">
+        <i data-lucide="info" class="icon"></i>
+        <span>AI горимыг шалгаж байна…</span>
+      </div>
+
+      <div class="assistant-layout">
+        <!-- Chat -->
+        <section class="chat-panel" aria-label="AI-тай харилцах">
+          <header class="chat-head">
+            <span class="chat-head-icon"><i data-lucide="bot" class="icon"></i></span>
+            <div>
+              <p class="chat-head-title">EarlySense туслах</p>
+              <p class="chat-head-sub" id="chat-sub">Сурагч сонгоно уу</p>
+            </div>
+            <div class="chat-head-actions">
+              <button class="icon-btn" id="clear-chat" type="button" aria-label="Чатыг цэвэрлэх" title="Чатыг цэвэрлэх">
+                <i data-lucide="rotate-ccw" class="icon"></i>
+              </button>
+            </div>
+          </header>
+
+          <div class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-label="Харилцан яриа"></div>
+
+          <div class="chat-starters" id="chat-starters">
+            <p class="chat-starters-label">Хурдан эхлэл</p>
+            <div class="starter-grid">
+              <button class="starter" type="button" data-starter="Энэ сурагчийн эрсдэлийн дохиог товч тайлбарлаж өгнө үү.">Эрсдэлийг тайлбарлах</button>
+              <button class="starter" type="button" data-starter="Энэ сурагчтай холбоо тогтоох богино мессеж бичээд өгнө үү.">Мессеж бичих</button>
+              <button class="starter" type="button" data-starter="Эцэг эхэд зориулсан хүндэтгэлтэй имэйл бичээд өгнө үү.">Имэйл бичих</button>
+              <button class="starter" type="button" data-starter="Сурагчтай ярилцах нээлттэй асуултууд санал болгоно уу.">Ярилцлагын асуулт</button>
+              <button class="starter" type="button" data-starter="7 хоногийн дэмжлэгийн төлөвлөгөө гаргаж өгнө үү.">Интервенцийн төлөвлөгөө</button>
+              <button class="starter" type="button" data-starter="Follow-up мессеж бэлтгэж өгнө үү.">Follow-up</button>
+            </div>
+          </div>
+
+          <form class="chat-composer" id="chat-form">
+            <label class="sr-only" for="chat-input">Мессеж</label>
+            <textarea class="textarea" id="chat-input" rows="1" maxlength="2000"
+                      placeholder="Асуултаа бичнэ үү… (Enter — илгээх, Shift+Enter — шинэ мөр)"
+                      aria-describedby="chat-footnote"></textarea>
+            <button class="btn btn-primary chat-send" id="chat-send" type="submit" aria-label="Илгээх">
+              <i data-lucide="send-horizontal" class="icon"></i>
+            </button>
+          </form>
+          <p class="chat-footnote" id="chat-footnote">
+            AI санал нь бүртгэгдсэн өгөгдөлд тулгуурлана. Хувийн, эмнэлгийн мэдээлэл бүү оруулаарай.
+          </p>
+        </section>
+
+        <!-- Context -->
+        <aside class="context-panel" aria-label="Сурагчийн контекст">
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Сурагчийн контекст</h2>
+                <p class="card-sub">AI-д дамжуулах минимал мэдээлэл</p>
+              </div>
+            </div>
+            <div class="field">
+              <label class="label" for="context-student">Сурагч</label>
+              <select class="select" id="context-student">
+                <option value="">Ачаалж байна…</option>
+              </select>
+            </div>
+            <div id="context-body" class="mt-4">
+              <div class="skeleton" style="height:120px"></div>
+            </div>
+            <a class="btn btn-secondary btn-sm btn-block mt-4" id="profile-link" href="/pages/students.html">
+              <i data-lucide="user-round" class="icon"></i>Бүрэн профайл
+            </a>
+          </article>
+
+          <article class="card card-cream">
+            <div class="card-head">
+              <h2 class="card-title">Аюулгүй байдал</h2>
+            </div>
+            <ul class="text-sm soft" style="line-height:1.65;padding-left:18px">
+              <li>AI нь сурагчийг шошглохгүй, оношлохгүй.</li>
+              <li>Зөвхөн 28 хоногийн бодит идэвх, үнэлгээ, загварын тайлбарыг ашиглана.</li>
+              <li>Гэр бүл, эрүүл мэнд, сэтгэл зүйн талаарх мэдээллийг таамаглахгүй.</li>
+              <li>Илгээхээс өмнө багш заавал хянана.</li>
+            </ul>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2 class="card-title">Техникийн төлөв</h2>
+            </div>
+            <dl class="meta-list" id="tech-list">
+              <div><dt>Провайдер</dt><dd>—</dd></div>
+              <div><dt>Горим</dt><dd>—</dd></div>
+              <div><dt>Загвар</dt><dd>—</dd></div>
+            </dl>
+          </article>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/vendor/lucide.min.js" defer></script>
+  <script src="/scripts/api.js" defer></script>
+  <script src="/scripts/app.js" defer></script>
+  <script src="/scripts/assistant.js" defer></script>
+</body>
+</html>

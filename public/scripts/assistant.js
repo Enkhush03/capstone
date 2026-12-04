@@ -1,0 +1,314 @@
+/* ============================================================
+   EarlySense — AI туслах
+   Сурагчийн контекст, чат, GenAI/offline горимын ил тод байдал,
+   аюулгүй markdown render.
+   ============================================================ */
+
+document.addEventListener("DOMContentLoaded", async () => {
+  let studentId = ES.queryParam("id");
+  let student = null;
+  let meta = null;
+  let sending = false;
+  let messages = [];
+
+  const select = document.getElementById("context-student");
+  const contextBody = document.getElementById("context-body");
+  const chatBox = document.getElementById("chat-messages");
+  const form = document.getElementById("chat-form");
+  const input = document.getElementById("chat-input");
+  const sendBtn = document.getElementById("chat-send");
+  const sub = document.getElementById("chat-sub");
+  const banner = document.getElementById("mode-banner");
+
+  /** AI-ийн мессежийг аюулгүй markdown болгоно. */
+  function renderMarkdown(text) {
+    const escaped = ES.escapeHtml(text || "");
+    const lines = escaped.split("\n");
+    let html = "";
+    let listType = null;
+
+    const closeList = () => {
+      if (listType) { html += `</${listType}>`; listType = null; }
+    };
+    const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+
+    for (const raw of lines) {
+      const line = raw.trimEnd();
+      const bullet = line.match(/^\s*[-•]\s+(.*)$/);
+      const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
+      const heading = line.match(/^\*\*(.+)\*\*$/);
+
+      if (!line.trim()) { closeList(); continue; }
+      if (heading) {
+        closeList();
+        html += `<h3>${inline(heading[1])}</h3>`;
+        continue;
+      }
+      if (bullet) {
+        if (listType !== "ul") { closeList(); html += "<ul>"; listType = "ul"; }
+        html += `<li>${inline(bullet[1])}</li>`;
+        continue;
+      }
+      if (numbered) {
+        if (listType !== "ol") { closeList(); html += "<ol>"; listType = "ol"; }
+        html += `<li>${inline(numbered[1])}</li>`;
+        continue;
+      }
+      closeList();
+      html += `<p>${inline(line)}</p>`;
+    }
+    closeList();
+    return html;
+  }
+
+  function addMessage(role, content, extra = {}) {
+    const item = { role, content, ...extra };
+    messages.push(item);
+    const node = document.createElement("div");
+    node.className = `chat-msg ${role}`;
+    const who = role === "user" ? (ES.getUser()?.full_name || "Багш") : "EarlySense AI";
+    node.innerHTML = `
+      <span class="avatar ${role === "assistant" ? "sage" : ""}">${role === "assistant" ? '<i data-lucide="sparkles" style="width:15px;height:15px"></i>' : ES.escapeHtml(ES.initials(who))}</span>
+      <div style="min-width:0">
+        <div class="chat-bubble">
+          <div class="chat-markdown">${role === "assistant" ? renderMarkdown(content) : `<p>${ES.escapeHtml(content)}</p>`}</div>
+        </div>
+        <div class="chat-meta">
+          <span>${ES.escapeHtml(who)}</span>
+          <span class="dot-sep"></span>
+          <span>${new Date().toLocaleTimeString("mn-MN", { hour: "2-digit", minute: "2-digit" })}</span>
+          ${extra.mode ? `<span class="badge ${extra.mode === "live" ? "badge-live" : "badge-demo"}" style="padding:2px 7px;font-size:9.5px">
+            <i data-lucide="${extra.mode === "live" ? "zap" : "file-text"}" class="icon"></i>
+            ${extra.mode === "live" ? "GenAI" : "Дүрэмд суурилсан"}
+          </span>` : ""}
+          ${extra.flag ? `<span class="badge badge-neutral" style="padding:2px 7px;font-size:9.5px">${ES.escapeHtml(extra.flag)}</span>` : ""}
+        </div>
+        ${extra.disclosure ? `<p class="hint" style="margin-top:5px;max-width:60ch">${ES.escapeHtml(extra.disclosure)}</p>` : ""}
+      </div>`;
+    chatBox.appendChild(node);
+    if (window.lucide) window.lucide.createIcons({ nodes: [node] });
+    chatBox.scrollTop = chatBox.scrollHeight;
+    return node;
+  }
+
+  function typingNode() {
+    const node = document.createElement("div");
+    node.className = "chat-msg assistant";
+    node.dataset.typing = "1";
+    node.innerHTML = `
+      <span class="avatar sage"><i data-lucide="sparkles" style="width:15px;height:15px"></i></span>
+      <div class="chat-bubble"><span class="typing"><span></span><span></span><span></span></span></div>`;
+    chatBox.appendChild(node);
+    if (window.lucide) window.lucide.createIcons({ nodes: [node] });
+    chatBox.scrollTop = chatBox.scrollHeight;
+    return node;
+  }
+
+  function removeTyping() {
+    chatBox.querySelectorAll("[data-typing]").forEach((n) => n.remove());
+  }
+
+  function resetChat() {
+    chatBox.innerHTML = "";
+    messages = [];
+    if (!student) return;
+    const risk = student.prediction || {};
+    const category = risk.risk_category || "low";
+    const score = Number(risk.risk_score);
+    const riskMn = { low: "бага", moderate: "дунд", high: "өндөр" }[category] || "тодорхойгүй";
+    addMessage(
+      "assistant",
+      `Сайн байна уу. **${student.full_name}** (${student.student_code}) сурагчийн эхний 28 хоногийн бүртгэгдсэн өгөгдөлд тулгуурлан тусалъя.\n\n` +
+      `Одоогийн загварын дохио: **${riskMn} эрсдэл** (${Number.isFinite(score) ? (score * 100).toFixed(0) : "—"}%). ` +
+      `Энэ нь онош биш, багшийн нэмэлт анхаарал шаардаж болзошгүй дохио юм.\n\n` +
+      `Юу бэлтгэх вэ? Мессеж, имэйл, ярилцлагын асуулт эсвэл дэмжлэгийн төлөвлөгөө бичиж болно.`,
+      { mode: meta?.genai?.mode, flag: "Эхлэл", intro: true }
+    );
+  }
+
+  function renderContext() {
+    if (!student) {
+      contextBody.innerHTML = `<p class="hint">Сурагч сонгоно уу.</p>`;
+      return;
+    }
+    const risk = student.prediction || {};
+    const features = student.features || {};
+    const assessment = student.assessment_summary || {};
+    const score = Number(risk.risk_score);
+    const top = (student.contributing_features || []).slice(0, 3);
+    sub.textContent = `${student.full_name} · ${student.course_code}`;
+    document.getElementById("profile-link").href = `/pages/student.html?id=${encodeURIComponent(student.id)}`;
+    document.getElementById("insights-link").href = `/pages/insights.html?id=${encodeURIComponent(student.id)}`;
+
+    contextBody.innerHTML = `
+      <div class="context-student">
+        <span class="avatar">${ES.escapeHtml(ES.initials(student.full_name))}</span>
+        <div style="min-width:0">
+          <p class="context-student-name">${ES.escapeHtml(student.full_name)}</p>
+          <p class="context-student-sub">${ES.escapeHtml(student.student_code)} · ${ES.escapeHtml(student.course_code)}</p>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">${ES.riskPill(risk.risk_category || "low", { withScore: true, score })}</div>
+      <div class="context-stats mt-4">
+        <div class="context-stat"><small>Нийт үйлдэл</small><strong>${ES.formatNumber(student.total_activity)}</strong></div>
+        <div class="context-stat"><small>Идэвхтэй өдөр</small><strong>${ES.formatNumber(features.active_days || 0)} / 28</strong></div>
+        <div class="context-stat"><small>Үнэлгээ</small><strong>${assessment.completed || 0} / ${assessment.total || 0}</strong></div>
+        <div class="context-stat"><small>Чиглэл</small><strong>${student.trend === "down" ? "Буурсан" : student.trend === "up" ? "Өссөн" : "Тогтвортой"}</strong></div>
+      </div>
+      ${top.length ? `<div class="mt-4">
+        <p class="hint" style="margin-bottom:6px">Хамгийн нөлөөтэй шинж:</p>
+        <div class="chips">
+          ${top.map((f) => `<span class="chip" title="${ES.escapeHtml(f.impact_mn || "")}">${ES.escapeHtml(f.label_mn || f.feature)}</span>`).join("")}
+        </div>
+      </div>` : ""}`;
+    if (window.lucide) window.lucide.createIcons({ nodes: [contextBody] });
+  }
+
+  async function loadStudent() {
+    if (!studentId) return;
+    contextBody.innerHTML = `<div class="skeleton" style="height:120px"></div>`;
+    try {
+      student = await ES.api.get(`/api/students/${encodeURIComponent(studentId)}`);
+      renderContext();
+      resetChat();
+    } catch (error) {
+      student = null;
+      contextBody.innerHTML = `<div class="callout callout-danger"><i data-lucide="alert-circle" class="icon"></i><span>${ES.escapeHtml(error.message)}</span></div>`;
+      if (window.lucide) window.lucide.createIcons();
+      ES.toast(error.message, "error");
+    }
+  }
+
+  async function loadMeta() {
+    try {
+      meta = await ES.api.get("/api/meta");
+      const mode = meta.genai?.mode || "offline";
+      const provider = meta.genai?.provider || "offline";
+      const model = meta.model || {};
+      document.getElementById("tech-list").innerHTML = `
+        <div><dt>Провайдер</dt><dd>${ES.escapeHtml(mode === "live" ? provider : "offline-template")}</dd></div>
+        <div><dt>Горим</dt><dd>${mode === "live" ? "GenAI live" : "Дүрэмд суурилсан демо"}</dd></div>
+        <div><dt>ML загвар</dt><dd>${ES.escapeHtml(model.name || "—")}</dd></div>
+        <div><dt>Босго</dt><dd>${model.threshold ?? "—"}</dd></div>`;
+      if (mode === "live") {
+        banner.className = "callout callout-success mb-4";
+        banner.innerHTML = `<i data-lucide="check-circle-2" class="icon"></i><span><strong>GenAI live:</strong> ${ES.escapeHtml(provider)} провайдер ажиллаж байна. Хариулт бүрийг багш шалгана.</span>`;
+      } else {
+        banner.className = "callout callout-warn mb-4";
+        banner.innerHTML = `<i data-lucide="info" class="icon"></i><span>
+          <strong>GenAI API түлхүүр тохируулаагүй:</strong> одоо <strong>дүрэмд суурилсан демо хариулт</strong> үзүүлж байна — энэ нь GenAI биш.
+          Бодит GenAI авахын тулд <code>.env</code> файлд <code>GEMINI_API_KEY</code> эсвэл <code>OPENAI_API_KEY</code> оруулна уу.
+        </span>`;
+      }
+      if (window.lucide) window.lucide.createIcons();
+    } catch (error) {
+      banner.innerHTML = `<i data-lucide="alert-circle" class="icon"></i><span>${ES.escapeHtml(error.message)}</span>`;
+      if (window.lucide) window.lucide.createIcons();
+    }
+  }
+
+  async function loadStudents() {
+    try {
+      const [first, second] = await Promise.all([
+        ES.api.get("/api/students?page=1&page_size=50&sort=risk_desc"),
+        ES.api.get("/api/students?page=2&page_size=50&sort=risk_desc"),
+      ]);
+      const items = [...first.items, ...second.items];
+      select.innerHTML = items.map((s) =>
+        `<option value="${ES.escapeHtml(s.id)}">${ES.escapeHtml(s.full_name)} · ${ES.escapeHtml(s.student_code)}</option>`
+      ).join("");
+      if (!items.length) { select.innerHTML = `<option value="">Сурагч байхгүй</option>`; return; }
+      if (!items.some((s) => s.id === studentId)) studentId = items[0].id;
+      select.value = studentId;
+      await loadStudent();
+    } catch (error) {
+      ES.toast(error.message, "error");
+    }
+  }
+
+  async function send(message) {
+    if (sending || !student) return;
+    const text = String(message || "").trim();
+    if (!text) return;
+    sending = true;
+    sendBtn.disabled = true;
+    input.value = "";
+    input.style.height = "auto";
+    addMessage("user", text);
+    const history = messages
+      .filter((m) => (m.role === "user" || m.role === "assistant") && !m.intro)
+      .slice(0, -1)
+      .slice(-8)
+      .map((m) => ({ role: m.role, content: m.content }));
+    typingNode();
+    try {
+      const data = await ES.api.post("/api/assistant/chat", {
+        student_id: studentId,
+        message: text,
+        history,
+      });
+      removeTyping();
+      const typeLabel = {
+        draft_message: "Мессеж",
+        draft_email: "Имэйл",
+        conversation_questions: "Асуулт",
+        intervention_plan: "Төлөвлөгөө",
+        follow_up: "Follow-up",
+        summarize_activity: "Хураангуй",
+      }[data.capability];
+      addMessage("assistant", data.reply, {
+        mode: data.mode,
+        flag: typeLabel,
+        disclosure: data.disclosure,
+      });
+      if (data.safety && data.safety.flags && data.safety.flags.length) {
+        ES.toast("AI хариултад багш шалгах шаардлагатай хэллэг илэрлээ.", "error");
+      }
+    } catch (error) {
+      removeTyping();
+      addMessage("assistant", `Алдаа гарлаа: ${error.message}\n\nДахин оролдоно уу.`, { flag: "Алдаа" });
+      ES.toast(error.message, "error");
+    } finally {
+      sending = false;
+      sendBtn.disabled = false;
+      input.focus();
+    }
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    send(input.value);
+  });
+
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      send(input.value);
+    }
+  });
+
+  input.addEventListener("input", () => {
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, 130)}px`;
+  });
+
+  document.querySelectorAll("[data-starter]").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (!student) { ES.toast("Эхлээд сурагч сонгоно уу.", "error"); return; }
+      send(button.dataset.starter);
+    });
+  });
+
+  document.getElementById("clear-chat").addEventListener("click", resetChat);
+
+  select.addEventListener("change", () => {
+    studentId = select.value;
+    const url = new URL(window.location.href);
+    if (studentId) url.searchParams.set("id", studentId);
+    window.history.replaceState({}, "", url);
+    loadStudent();
+  });
+
+  await loadMeta();
+  await loadStudents();
+});

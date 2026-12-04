@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EarlySense — Сургууль завсардах эрсдэлийг эрт илрүүлэх</title>
+  <meta name="description" content="EarlySense нь багш нарт сурагчийн эрт идэвхийн өөрчлөлтийг анзаарч, ойлголттой дэмжлэг үзүүлэхэд тусалдаг AI платформ.">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/tokens.css">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link rel="stylesheet" href="/styles/layout.css">
+  <link rel="stylesheet" href="/styles/components.css">
+  <link rel="stylesheet" href="/styles/pages.css">
+</head>
+<body>
+  <main class="login-page">
+    <!-- Зүүн тал: брэнд, зорилго, ёс зүйн тэмдэглэл -->
+    <section class="login-brand" aria-label="EarlySense танилцуулга">
+      <a class="brand" href="/" aria-label="EarlySense">
+        <img src="/assets/logo-mark.svg" alt="" width="42" height="42">
+        <span>
+          <span class="brand-name">EarlySense</span>
+          <span class="brand-tagline">See the signs. Support the student.</span>
+        </span>
+      </a>
+
+      <div class="login-hero">
+        <span class="login-eyebrow">
+          <i data-lucide="sparkles" class="icon"></i>
+          AI Changemakers · Level C
+        </span>
+        <h1>Эрт анзаар.<br><em>Ойлголттой</em> дэмж.</h1>
+        <p>
+          EarlySense нь эхний 28 хоногийн суралцах идэвхэд тулгуурлан
+          болзошгүй эрсдэлийн дохиог илрүүлж, багшид ойлгомжтой тайлбар,
+          хүндэтгэлтэй харилцааны санал бэлтгэдэг.
+        </p>
+        <ul class="login-points">
+          <li><i data-lucide="activity" class="icon"></i>ML загварын бодит таамаг ба SHAP тайлбар</li>
+          <li><i data-lucide="message-circle-heart" class="icon"></i>Багшийн харилцааг дэмжих GenAI туслах</li>
+          <li><i data-lucide="shield-check" class="icon"></i>Сурагчийг шошглохгүй, хүний хяналтыг хадгална</li>
+        </ul>
+      </div>
+
+      <p class="login-foot">
+        OULAD нээлттэй өгөгдөл (CC BY 4.0) дээр суралцсан демо систем.
+        Энэ нь сурагчийг оношлох эсвэл эцсийн шийдвэр гаргах хэрэгсэл биш.
+      </p>
+    </section>
+
+    <!-- Баруун тал: нэвтрэх карт -->
+    <section class="login-panel" aria-labelledby="login-title">
+      <div class="login-card">
+        <span class="badge badge-demo"><i data-lucide="flask-conical" class="icon"></i>Демо орчин</span>
+        <h2 id="login-title">Багшийн хянах самбарт тавтай морил</h2>
+        <p>Өнөөдрийн анхаарал шаардсан сурагчид, эрсдэлийн тайлбар, дэмжлэгийн төлөвлөгөөг нэг дор хараарай.</p>
+
+        <form class="login-form" id="login-form" novalidate>
+          <div class="field">
+            <label class="label" for="email">Ажлын имэйл</label>
+            <div class="input-with-icon">
+              <i data-lucide="mail" class="icon"></i>
+              <input class="input" id="email" name="email" type="email"
+                     value="teacher@earlysense.mn" autocomplete="email" required
+                     aria-describedby="email-hint">
+            </div>
+            <p class="hint" id="email-hint">Демо бүртгэл: teacher@earlysense.mn</p>
+          </div>
+
+          <p class="error-text" id="login-error" role="alert" aria-live="polite"></p>
+
+          <button class="btn btn-primary btn-lg btn-block" id="login-btn" type="submit">
+            <i data-lucide="log-in" class="icon"></i>
+            Демо багшаар нэвтрэх
+          </button>
+        </form>
+
+        <div class="login-demo-note">
+          <strong>Анхаар:</strong> энэ нь шүүгчид болон багш нарт зориулсан демо орчин.
+          Нууц үг шаардахгүй. Production орчинд Supabase Auth ашиглана.
+        </div>
+
+        <div class="login-features">
+          <span class="login-feature"><i data-lucide="database" class="icon"></i>OULAD 32,593 мөр</span>
+          <span class="login-feature"><i data-lucide="brain-circuit" class="icon"></i>XGBoost + SHAP</span>
+          <span class="login-feature"><i data-lucide="lock" class="icon"></i>RLS бэлэн</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/assets/vendor/lucide.min.js" defer></script>
+  <script src="/scripts/api.js" defer></script>
+  <script src="/scripts/login.js" defer></script>
+</body>
+</html>
