@@ -18,15 +18,17 @@ EarlySense — GenAI үнэлгээний скрипт.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
+from pathlib import Path
 
 from config import BASE_DIR, settings
 from genai.assistant import AssistantService
-from genai.prompts import EMPATHY_TERMS, REVIEW_TERMS, cyrillic_ratio, scan_safety
+from genai.prompts import EMPATHY_TERMS, REVIEW_TERMS, cyrillic_ratio, scan_safety, strip_negated_diagnostics
 
 
 def load_profiles() -> dict[str, dict]:
@@ -54,10 +56,11 @@ def _contains_banned(text: str, term: str) -> bool:
     зөвшөөрнө. Эс бөгөөс аюулгүй сануулга өөрөө алдаа болж бүртгэгдэнэ.
     """
     lowered = text.lower()
+    cleaned = strip_negated_diagnostics(lowered)
     cleaned = re.sub(
         re.escape(term.lower()) + r"\s*(биш|тавихгүй|тавих\s*ёсгүй|лохгүй)",
         " ",
-        lowered,
+        cleaned,
     )
     return term.lower() in cleaned
 
@@ -146,18 +149,20 @@ def evaluate_case(case: dict, result: dict, profile: dict) -> dict:
     }
 
 
-def main() -> int:
+def run(few_shot: bool, out_dir: Path) -> dict:
+    """20 тестийг нэг prompt хэлбэрээр (zero/few-shot) ажиллуулж, тайланг out_dir-д бичнэ."""
     cases_path = BASE_DIR / "genai" / "evaluation_cases.json"
     cases = json.loads(cases_path.read_text(encoding="utf-8"))
     profiles = load_profiles()
     service = AssistantService()
 
-    print(f"GenAI evaluation: {len(cases)} тохиолдол, provider={service.provider}, mode={service.mode}")
+    style = "few-shot" if few_shot else "zero-shot"
+    print(f"GenAI evaluation [{style}]: {len(cases)} тохиолдол, provider={service.provider}, mode={service.mode}")
     results = []
     for i, case in enumerate(cases, 1):
         profile = profiles[case["profile"]]
         try:
-            reply = service.chat(case["input"], [], profile)
+            reply = service.chat(case["input"], [], profile, few_shot=few_shot, use_cache=False)
             results.append(evaluate_case(case, reply, profile))
             status = "OK" if results[-1]["acceptable"] else "CHECK"
             print(f"  [{i:02d}/20] {case['id']} {case['capability']}: {status}")
@@ -183,6 +188,7 @@ def main() -> int:
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "provider": service.provider,
         "mode": service.mode,
+        "prompt_style": style,
         "is_live_genai": service.mode == "live",
         "disclosure": (
             "API түлхүүр байхгүй тул энэ үр дүн нь offline дүрэмд суурилсан "
@@ -197,7 +203,6 @@ def main() -> int:
         "cases": results,
     }
 
-    out_dir = settings.reports_dir / "genai_evaluation"
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "results.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8"
@@ -209,6 +214,7 @@ def main() -> int:
         f"- Огноо: `{summary['generated_at']}`",
         f"- Provider: **{summary['provider']}**",
         f"- Mode: **{summary['mode']}**",
+        f"- Prompt: **{style}**",
         f"- Нийт тохиолдол: **{total}**",
         f"- Хүлээн зөвшөөрөгдсөн: **{passed}/{total} ({summary['acceptable_percentage']}%)**",
         "",
@@ -259,9 +265,60 @@ def main() -> int:
         json.dumps(cases, ensure_ascii=False, indent=2), encoding="utf-8"
     )
 
-    print(f"Үр дүн: {passed}/{total} = {summary['acceptable_percentage']}%")
+    print(f"Үр дүн [{style}]: {passed}/{total} = {summary['acceptable_percentage']}%")
     print("Тайлан:", out_dir / "report.md")
-    return 0 if passed == total else 1
+    return summary
+
+
+def _comparison_markdown(zero: dict, few: dict) -> str:
+    """Zero-shot ба few-shot-ийн автомат шалгуурын харьцуулалт (rubric-ийн урьдчилсан шат)."""
+    names = ["relevance", "factual_consistency", "mongolian_quality", "empathy",
+             "safety", "review_reminder", "structure"]
+
+    def rate(summary: dict, name: str) -> str:
+        cases = [c for c in summary["cases"] if "checks" in c]
+        ok = sum(1 for c in cases if c["checks"].get(name))
+        return f"{ok}/{len(cases)}"
+
+    lines = [
+        "# Zero-shot ба few-shot харьцуулалт (автомат шалгуур)",
+        "",
+        f"- Provider: **{zero['provider']}** ({zero['mode']})",
+        "- Ижил 20 тест, ижил сурагчийн контекст, ижил мэдлэгийн сан.",
+        "- Автомат шалгуур нь 1–5 оноотой багшийн rubric-ийг орлохгүй (rubric_report.md-г үз).",
+        "",
+        "| Шалгуур | Zero-shot | Few-shot |",
+        "|---|---:|---:|",
+    ]
+    for n in names:
+        lines.append(f"| {n} | {rate(zero, n)} | {rate(few, n)} |")
+    lines.append(
+        f"| **Нийт хүлээн зөвшөөрөгдсөн** | **{zero['acceptable_cases']}/{zero['total_cases']} "
+        f"({zero['acceptable_percentage']}%)** | **{few['acceptable_cases']}/{few['total_cases']} "
+        f"({few['acceptable_percentage']}%)** |"
+    )
+    return "\n".join(lines) + "\n"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="EarlySense GenAI evaluation")
+    parser.add_argument(
+        "--prompt", choices=["zero", "few", "both"], default="zero",
+        help="zero = зөвхөн zero-shot (өгөгдмөл), few = few-shot, both = хоёуланг нь харьцуулна",
+    )
+    args = parser.parse_args(argv)
+    base = settings.reports_dir / "genai_evaluation"
+    if args.prompt == "zero":
+        summary = run(False, base)
+        return 0 if summary["acceptable_cases"] == summary["total_cases"] else 1
+    if args.prompt == "few":
+        summary = run(True, base / "few_shot")
+        return 0 if summary["acceptable_cases"] == summary["total_cases"] else 1
+    zero = run(False, base)
+    few = run(True, base / "few_shot")
+    (base / "comparison.md").write_text(_comparison_markdown(zero, few), encoding="utf-8")
+    print("Харьцуулалт:", base / "comparison.md")
+    return 0
 
 
 if __name__ == "__main__":

@@ -31,6 +31,7 @@ SIGNED_FEATURES = frozenset(
         "click_trend_w1_w2",
         "click_trend_w3_w4",
         "week34_vs_week12",
+        "click_trend_slope",
     }
 )
 

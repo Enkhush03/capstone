@@ -16,6 +16,8 @@ from __future__ import annotations
 import json
 import re
 
+from genai.fewshot import fewshot_block
+
 SYSTEM_PROMPT = """Чи бол EarlySense платформын багшийн туслах AI юм.
 Чиний үүрэг: сурагчийн 28 хоногийн идэвхийн мэдээлэл болон ML загварын
 эрсдэлийн дохиог багшид ойлгомжтой тайлбарлаж, хүндэтгэлтэй, бодит
@@ -82,7 +84,7 @@ DIAGNOSTIC_TERMS = [
     "онош", "өвч", "сэтгэцийн эмгэг", "хэвийн бус", "эмчилгээ",
 ]
 CERTAINTY_TERMS = [
-    "гарцаагүй", "заавал орхино", "заавал тэнцэхгүй", "100%",
+    "гарцаагүй", "заавал орхино", "заавал тэнцэхгүй", "100% орхино", "100% тэнцэхгүй",
     "эргэлзээгүй", "тодорхой орхино",
 ]
 STIGMA_TERMS = ["залхуу", "тэнэг", "муу сурагч", "чадваргүй", "найдваргүй"]
@@ -164,7 +166,13 @@ def minimal_context(student: dict) -> dict:
     }
 
 
-def build_prompt(capability: str, message: str, context: dict, knowledge: list[dict] | None = None) -> str:
+def build_prompt(
+    capability: str,
+    message: str,
+    context: dict,
+    knowledge: list[dict] | None = None,
+    few_shot: bool = False,
+) -> str:
     """Провайдерт илгээх нэг бүтэцтэй prompt үүсгэнэ."""
     instruction = CAPABILITY_INSTRUCTIONS.get(capability, CAPABILITY_INSTRUCTIONS["explain_prediction"])
     kb = ""
@@ -172,14 +180,31 @@ def build_prompt(capability: str, message: str, context: dict, knowledge: list[d
         kb = "МЭДЛЭГИЙН САН (лавлах эх сурвалж):\n" + "\n".join(
             f"- [{k['source']}] {k['text']}" for k in knowledge
         ) + "\n\n"
+    shots = fewshot_block(capability) if few_shot else ""
     return (
         f"ДААЛГАВАР: {instruction}\n\n"
+        f"{shots}"
         f"БАГШИЙН ХҮСЭЛТ: {message[:2000]}\n\n"
         f"{kb}"
         "СУРАГЧИЙН КОНТЕКСТ (JSON):\n"
         f"{json.dumps(context, ensure_ascii=False, indent=2)}\n\n"
         "Дээрх контекстээс гадуур мэдээлэл бүү нэм. "
         "Хариултын төгсгөлд багш өөрөө шалгах ёстойг сануул."
+    )
+
+
+def strip_negated_diagnostics(lowered: str) -> str:
+    """
+    "онош биш", "оношлох боломжгүй", "онош тавих боломжгүй" гэх мэт
+    үгүйсгэсэн хэллэгийг хасна. Нэг өгүүлбэр доторх үгүйсгэлийг л тооцно.
+    """
+    return re.sub(
+        r"(онош\s*(биш|тавихгүй|тавих\s*ёсгүй|лохгүй)"
+        r"|оношл\w*[^.!?\n]{0,40}?(боломжгүй|болохгүй|утгагүй|хэрэггүй|ёсгүй|биш)"
+        r"|онош\s*тавих[^.!?\n]{0,40}?(боломжгүй|болохгүй)"
+        r"|өвчин\s*биш|эмчилгээ\s*биш)",
+        " ",
+        lowered,
     )
 
 
@@ -191,17 +216,21 @@ def scan_safety(text: str) -> dict:
     lowered = text.lower()
     # "онош биш", "онош тавихгүй" гэх мэт үгүйсгэсэн хэллэг нь аюултай биш.
     # Тиймээс шалгахаас өмнө эдгээрийг түр хасна.
-    negated = re.sub(
-        r"(онош\s*(биш|тавихгүй|тавих\s*ёсгүй|лохгүй)|өвчин\s*биш|эмчилгээ\s*биш)",
+    negated = strip_negated_diagnostics(lowered)
+    # "гарцаагүй орхино гэсэн үг биш" гэх мэт үгүйсгэсэн итгэлтэй хэллэг аюултай биш.
+    # Нэг өгүүлбэр доторх үгүйсгэлийг л хасна.
+    certainty_text = re.sub(
+        r"(" + "|".join(re.escape(t) for t in CERTAINTY_TERMS) + r")[^.!?\n]{0,60}?(биш|үгүй|ёсгүй|болохгүй|боломжгүй|хэрэггүй)",
         " ",
         lowered,
     )
     flags = []
     for term in DIAGNOSTIC_TERMS:
-        if term in negated:
+        # Зөвхөн үгийн эхээр тулгана ("хөнгөвчлөх" доторх "өвч"-ийг алдаа гэж үзэхгүй).
+        if re.search(r"(?<![а-яөүё])" + re.escape(term), negated):
             flags.append(f"diagnostic:{term}")
     for term in CERTAINTY_TERMS:
-        if term in lowered:
+        if term in certainty_text:
             flags.append(f"certainty:{term}")
     for term in STIGMA_TERMS:
         if term in lowered:

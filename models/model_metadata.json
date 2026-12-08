@@ -1,9 +1,9 @@
 {
   "project": "EarlySense",
-  "trained_at": "2026-12-04T11:30:39+00:00",
+  "trained_at": "2026-12-08T03:46:10+00:00",
   "dataset": {
     "rows": 27538,
-    "columns": 37,
+    "columns": 39,
     "unique_students": 24839,
     "target_positive": 12153,
     "target_negative": 15385,
@@ -15,7 +15,7 @@
     },
     "duplicate_rows": 0,
     "courses": 22,
-    "feature_count": 29,
+    "feature_count": 31,
     "source": "OULAD (Open University Learning Analytics Dataset)",
     "window_days": 28,
     "excluded_early_unregistration": true,
@@ -54,6 +54,8 @@
     "inactive_last14",
     "last_activity_day",
     "days_since_last_activity",
+    "max_gap_days",
+    "click_trend_slope",
     "n_due_28",
     "n_submitted_28",
     "missed_28",
@@ -85,6 +87,8 @@
     "inactive_last14": "Сүүлийн 14 хоногийн идэвхгүй өдөр",
     "last_activity_day": "Сүүлд идэвхтэй байсан өдөр",
     "days_since_last_activity": "Сүүлийн идэвхээс хойш өнгөрсөн хоног",
+    "max_gap_days": "Хамгийн урт идэвхгүй завсар (хоног)",
+    "click_trend_slope": "Идэвхийн налуу (долоо хоногоор)",
     "n_due_28": "28 хоногт дуусах үнэлгээний тоо",
     "n_submitted_28": "Илгээсэн үнэлгээний тоо",
     "missed_28": "Хоцорсон/илгээгээгүй үнэлгээ",
@@ -99,22 +103,22 @@
   },
   "models": {
     "random_forest": {
-      "cv_roc_auc_mean": 0.7431,
-      "cv_roc_auc_std": 0.0053,
+      "cv_roc_auc_mean": 0.7424,
+      "cv_roc_auc_std": 0.0059,
       "holdout": {
         "at_0_5": {
           "threshold": 0.5,
-          "accuracy": 0.6861,
-          "precision": 0.6722,
-          "recall": 0.5636,
-          "f1": 0.6131,
-          "roc_auc": 0.7399,
-          "pr_auc": 0.7169,
+          "accuracy": 0.6875,
+          "precision": 0.6727,
+          "recall": 0.5689,
+          "f1": 0.6164,
+          "roc_auc": 0.7404,
+          "pr_auc": 0.7178,
           "confusion_matrix": {
-            "tn": 2409,
-            "fp": 668,
-            "fn": 1061,
-            "tp": 1370
+            "tn": 2404,
+            "fp": 673,
+            "fn": 1048,
+            "tp": 1383
           },
           "support": {
             "negative": 3077,
@@ -122,18 +126,18 @@
           }
         },
         "selected_threshold": {
-          "threshold": 0.37,
-          "accuracy": 0.6425,
-          "precision": 0.57,
-          "recall": 0.7738,
-          "f1": 0.6564,
-          "roc_auc": 0.7399,
-          "pr_auc": 0.7169,
+          "threshold": 0.4,
+          "accuracy": 0.6629,
+          "precision": 0.5963,
+          "recall": 0.731,
+          "f1": 0.6568,
+          "roc_auc": 0.7404,
+          "pr_auc": 0.7178,
           "confusion_matrix": {
-            "tn": 1658,
-            "fp": 1419,
-            "fn": 550,
-            "tp": 1881
+            "tn": 1874,
+            "fp": 1203,
+            "fn": 654,
+            "tp": 1777
           },
           "support": {
             "negative": 3077,
@@ -143,22 +147,22 @@
       }
     },
     "xgboost": {
-      "cv_roc_auc_mean": 0.7487,
-      "cv_roc_auc_std": 0.0052,
+      "cv_roc_auc_mean": 0.7479,
+      "cv_roc_auc_std": 0.0054,
       "holdout": {
         "at_0_5": {
           "threshold": 0.5,
-          "accuracy": 0.6934,
-          "precision": 0.6649,
-          "recall": 0.6154,
-          "f1": 0.6392,
-          "roc_auc": 0.7518,
-          "pr_auc": 0.7286,
+          "accuracy": 0.6905,
+          "precision": 0.6603,
+          "recall": 0.615,
+          "f1": 0.6368,
+          "roc_auc": 0.7503,
+          "pr_auc": 0.7283,
           "confusion_matrix": {
-            "tn": 2323,
-            "fp": 754,
-            "fn": 935,
-            "tp": 1496
+            "tn": 2308,
+            "fp": 769,
+            "fn": 936,
+            "tp": 1495
           },
           "support": {
             "negative": 3077,
@@ -166,18 +170,18 @@
           }
         },
         "selected_threshold": {
-          "threshold": 0.37,
-          "accuracy": 0.6387,
-          "precision": 0.5639,
-          "recall": 0.8009,
-          "f1": 0.6618,
-          "roc_auc": 0.7518,
-          "pr_auc": 0.7286,
+          "threshold": 0.4,
+          "accuracy": 0.6547,
+          "precision": 0.5831,
+          "recall": 0.7635,
+          "f1": 0.6612,
+          "roc_auc": 0.7503,
+          "pr_auc": 0.7283,
           "confusion_matrix": {
-            "tn": 1571,
-            "fp": 1506,
-            "fn": 484,
-            "tp": 1947
+            "tn": 1750,
+            "fp": 1327,
+            "fn": 575,
+            "tp": 1856
           },
           "support": {
             "negative": 3077,
@@ -191,7 +195,7 @@
   },
   "selected_model": "xgboost",
   "selected_model_name": "XGBoost Classifier",
-  "threshold": 0.37,
+  "threshold": 0.4,
   "risk_bands": {
     "low": "score < 0.35",
     "moderate": "0.35 ≤ score < 0.6",
@@ -201,77 +205,77 @@
     {
       "feature": "weighted_score_28",
       "label_mn": "Жинлэсэн дундаж оноо",
-      "mean_abs_shap": 0.2651
-    },
-    {
-      "feature": "active_days",
-      "label_mn": "Идэвхтэй өдрийн тоо",
-      "mean_abs_shap": 0.1879
+      "mean_abs_shap": 0.275
     },
     {
       "feature": "studied_credits",
       "label_mn": "Сурч буй кредит",
-      "mean_abs_shap": 0.1787
+      "mean_abs_shap": 0.1749
     },
     {
       "feature": "avg_score_28",
       "label_mn": "Дундаж оноо (28 хоног)",
-      "mean_abs_shap": 0.1764
+      "mean_abs_shap": 0.163
+    },
+    {
+      "feature": "max_gap_days",
+      "label_mn": "Хамгийн урт идэвхгүй завсар (хоног)",
+      "mean_abs_shap": 0.155
     },
     {
       "feature": "submit_rate_28",
       "label_mn": "Үнэлгээ илгээх хувь",
-      "mean_abs_shap": 0.1453
+      "mean_abs_shap": 0.1455
     },
     {
       "feature": "num_of_prev_attempts",
       "label_mn": "Өмнөх оролдлогын тоо",
-      "mean_abs_shap": 0.1108
+      "mean_abs_shap": 0.1101
     },
     {
       "feature": "week_4_clicks",
       "label_mn": "4 дэх долоо хоногийн үйлдэл",
-      "mean_abs_shap": 0.1062
-    },
-    {
-      "feature": "week_2_clicks",
-      "label_mn": "2 дахь долоо хоногийн үйлдэл",
-      "mean_abs_shap": 0.0955
+      "mean_abs_shap": 0.0997
     },
     {
       "feature": "last_activity_day",
       "label_mn": "Сүүлд идэвхтэй байсан өдөр",
-      "mean_abs_shap": 0.092
+      "mean_abs_shap": 0.0934
     },
     {
-      "feature": "active_days_last14",
-      "label_mn": "Сүүлийн 14 хоногийн идэвхтэй өдөр",
-      "mean_abs_shap": 0.078
-    },
-    {
-      "feature": "max_daily_clicks",
-      "label_mn": "Хамгийн идэвхтэй өдрийн үйлдэл",
-      "mean_abs_shap": 0.0762
-    },
-    {
-      "feature": "click_trend_w3_w4",
-      "label_mn": "3→4 долоо хоногийн өөрчлөлт",
-      "mean_abs_shap": 0.0758
+      "feature": "active_days",
+      "label_mn": "Идэвхтэй өдрийн тоо",
+      "mean_abs_shap": 0.0874
     },
     {
       "feature": "late_days_mean",
       "label_mn": "Хоцорсон хоногийн дундаж",
-      "mean_abs_shap": 0.0715
+      "mean_abs_shap": 0.0732
     },
     {
-      "feature": "week34_vs_week12",
-      "label_mn": "3–4 ба 1–2 долоо хоногийн зөрүү",
-      "mean_abs_shap": 0.067
+      "feature": "active_days_last14",
+      "label_mn": "Сүүлийн 14 хоногийн идэвхтэй өдөр",
+      "mean_abs_shap": 0.0724
+    },
+    {
+      "feature": "week_2_clicks",
+      "label_mn": "2 дахь долоо хоногийн үйлдэл",
+      "mean_abs_shap": 0.072
+    },
+    {
+      "feature": "click_trend_w3_w4",
+      "label_mn": "3→4 долоо хоногийн өөрчлөлт",
+      "mean_abs_shap": 0.0709
     },
     {
       "feature": "min_score_28",
       "label_mn": "Хамгийн бага оноо",
-      "mean_abs_shap": 0.0657
+      "mean_abs_shap": 0.064
+    },
+    {
+      "feature": "max_daily_clicks",
+      "label_mn": "Хамгийн идэвхтэй өдрийн үйлдэл",
+      "mean_abs_shap": 0.0628
     }
   ],
   "limitations": [

@@ -397,6 +397,19 @@ python -m ml.train_model
 
 үүсгэнэ. Бэлэн загвар репозитор дотор байгаа тул ихэвчлэн дахин сургах шаардлагагүй.
 
+### 8.6.1 GenAI үнэлгээ ба rubric
+
+```bash
+python -m genai.evaluation --prompt both   # zero-shot + few-shot, 20 тест; reports/genai_evaluation/
+python -m genai.rubric export              # rubric_sheet.csv (хоёр үнэлэгчид) + rubric_key.csv
+# Хоёр үнэлэгч r1_*, r2_* баганад 1–5 оноо бөглөнө (prompt хэлбэр нууцлагдсан)
+python -m genai.rubric summarize           # rubric_report.md: дундаж, үнэлэгч хоорондын зөрүү, zero vs few-shot
+```
+
+Rubric-ийн 5 шалгуур: баримт/SHAP-тэй тоо, буруутгаагүй өнгө аяс, дараагийн алхам,
+онош/хувийн мэдээлэлгүй байдал, монгол найруулга. Бодит GenAI хариуг (live) cache хийдэг:
+нэг сурагч + нэг асуулт + нэг загвар → нэг дуудлага (1 цагийн TTL).
+
 ### 8.7 Апп ажиллуулах
 
 ```bash

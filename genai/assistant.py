@@ -12,6 +12,7 @@ EarlySense — GenAI туслахын үйлчилгээ.
 from __future__ import annotations
 
 import json
+import time
 from datetime import datetime, timezone
 
 import httpx
@@ -26,6 +27,10 @@ from genai.prompts import (
     minimal_context,
     scan_safety,
 )
+
+
+CACHE_TTL_SECONDS = 3600
+CACHE_MAX_ENTRIES = 256
 
 
 class GenAIError(RuntimeError):
@@ -178,6 +183,7 @@ class AssistantService:
 
     def __init__(self) -> None:
         self.offline = OfflineAssistant()
+        self._cache: dict[str, tuple[float, dict]] = {}
 
     @property
     def provider(self) -> str:
@@ -208,24 +214,41 @@ class AssistantService:
         )
         try:
             with httpx.Client(timeout=settings.genai_timeout) as client:
-                response = client.post(
-                    url,
-                    params={"key": settings.gemini_api_key},
-                    json={
-                        "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-                        "contents": contents,
-                        "generationConfig": {
-                            "temperature": 0.4,
-                            "topP": 0.9,
-                            "maxOutputTokens": 1400,
+                # 429 (хязгаар) болон 503 (ачаалал) үед богино хүлээгээд дахин оролдоно.
+                for attempt, delay in enumerate((3, 8, 20, 40, None)):
+                    response = client.post(
+                        url,
+                        params={"key": settings.gemini_api_key},
+                        json={
+                            "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+                            "contents": contents,
+                            "generationConfig": {
+                                "temperature": 0.4,
+                                "topP": 0.9,
+                                "maxOutputTokens": 1400,
+                            },
                         },
-                    },
-                )
+                    )
+                    if response.status_code in (429, 503) and delay is not None:
+                        time.sleep(delay)
+                        continue
+                    break
             response.raise_for_status()
             data = response.json()
-            return data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            # Gemini 3.x хариултыг олон part-аар өгч болно; бодол (thought) part-ыг орхиж бүгдийг нэгтгэнэ.
+            parts = data["candidates"][0]["content"]["parts"]
+            text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+            if not text:
+                raise KeyError("empty")
+            return text
+        except httpx.HTTPStatusError as exc:
+            # URL дахь API түлхүүрийг алдаанд ил гаргахгүй.
+            raise GenAIError(
+                f"Gemini HTTP {exc.response.status_code} "
+                f"(загвар: {settings.gemini_model}): {exc.response.text[:200]}"
+            ) from None
         except (httpx.HTTPError, KeyError, IndexError, TypeError) as exc:
-            raise GenAIError(f"Gemini хариулт авч чадсангүй: {exc}") from exc
+            raise GenAIError(f"Gemini хариулт авч чадсангүй: {type(exc).__name__}") from None
 
     def _call_openai(self, prompt: str, history: list[dict]) -> str:
         messages = [{"role": "system", "content": SYSTEM_PROMPT}]
@@ -251,7 +274,14 @@ class AssistantService:
         except (httpx.HTTPError, KeyError, IndexError, TypeError) as exc:
             raise GenAIError(f"OpenAI хариулт авч чадсангүй: {exc}") from exc
 
-    def chat(self, message: str, history: list[dict], student: dict) -> dict:
+    def chat(
+        self,
+        message: str,
+        history: list[dict],
+        student: dict,
+        few_shot: bool = False,
+        use_cache: bool = True,
+    ) -> dict:
         """
         Оролт: багшийн мессеж, өмнөх чат, сурагчийн бүрэн profile.
         Гаралт: хариулт + provider/mode + аюулгүй байдлын тайлан.
@@ -262,8 +292,25 @@ class AssistantService:
         capability = detect_capability(message)
         context = minimal_context(student)
         knowledge = retrieve(message, k=3, extra=capability.replace('_', ' ') + ' ' + context.get('risk', {}).get('category_mn', ''))
-        prompt = build_prompt(capability, message, context, knowledge)
+        prompt = build_prompt(capability, message, context, knowledge, few_shot=few_shot)
         history_clean = _clean_history(history)
+
+        # Бодит provider-ийн хариуг (түүхгүй асуултад) хадгалж, давтан дуудлагыг
+        # хэмнэнэ: нэг сурагч + нэг асуулт + нэг загвар → нэг л удаа дуудна.
+        cache_key = None
+        if use_cache and not history_clean and self.provider != "offline":
+            cache_key = "|".join([
+                self.provider,
+                settings.gemini_model if self.provider == "gemini" else settings.openai_model,
+                str(context.get("student_ref")),
+                str(context.get("risk", {}).get("score")),
+                capability,
+                " ".join(message.lower().split()),
+                "few" if few_shot else "zero",
+            ])
+            hit = self._cache.get(cache_key)
+            if hit and time.time() - hit[0] < CACHE_TTL_SECONDS:
+                return {**hit[1], "cached": True}
 
         if self.provider == "gemini":
             text = self._call_gemini(prompt, history_clean)
@@ -278,7 +325,7 @@ class AssistantService:
             1 for marker in ["Товч", "Ажиглагдсан", "Санал", "Жишээ", "Дараагийн", "Анхаар"]
             if marker.lower() in text.lower()
         )
-        return {
+        result = {
             "reply": text,
             "capability": capability,
             "provider": self.offline.provider if self.provider == "offline" else self.provider,
@@ -295,7 +342,14 @@ class AssistantService:
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "context_used": context,
             "sources": sorted({k["source"] for k in knowledge}),
+            "prompt_style": "few_shot" if few_shot else "zero_shot",
+            "cached": False,
         }
+        if cache_key:
+            if len(self._cache) >= CACHE_MAX_ENTRIES:
+                self._cache.pop(next(iter(self._cache)))
+            self._cache[cache_key] = (time.time(), result)
+        return result
 
 
 assistant_service = AssistantService()

@@ -17,6 +17,8 @@
   "inactive_last14": 9.0,
   "last_activity_day": 25.0,
   "days_since_last_activity": 1.0,
+  "max_gap_days": 6.0,
+  "click_trend_slope": 0.0,
   "n_due_28": 1.0,
   "n_submitted_28": 1.0,
   "missed_28": 0.0,
