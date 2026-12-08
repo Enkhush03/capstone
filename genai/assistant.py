@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 import httpx
 
 from config import settings
+from genai.retriever import retrieve
 from genai.prompts import (
     SYSTEM_PROMPT,
     build_prompt,
@@ -260,7 +261,8 @@ class AssistantService:
             raise ValueError("Мессеж хоосон байна.")
         capability = detect_capability(message)
         context = minimal_context(student)
-        prompt = build_prompt(capability, message, context)
+        knowledge = retrieve(message, k=3, extra=capability.replace('_', ' ') + ' ' + context.get('risk', {}).get('category_mn', ''))
+        prompt = build_prompt(capability, message, context, knowledge)
         history_clean = _clean_history(history)
 
         if self.provider == "gemini":
@@ -292,6 +294,7 @@ class AssistantService:
             "structure_score": structure_hits,
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "context_used": context,
+            "sources": sorted({k["source"] for k in knowledge}),
         }
 
 

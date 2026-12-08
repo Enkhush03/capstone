@@ -164,12 +164,18 @@ def minimal_context(student: dict) -> dict:
     }
 
 
-def build_prompt(capability: str, message: str, context: dict) -> str:
+def build_prompt(capability: str, message: str, context: dict, knowledge: list[dict] | None = None) -> str:
     """Провайдерт илгээх нэг бүтэцтэй prompt үүсгэнэ."""
     instruction = CAPABILITY_INSTRUCTIONS.get(capability, CAPABILITY_INSTRUCTIONS["explain_prediction"])
+    kb = ""
+    if knowledge:
+        kb = "МЭДЛЭГИЙН САН (лавлах эх сурвалж):\n" + "\n".join(
+            f"- [{k['source']}] {k['text']}" for k in knowledge
+        ) + "\n\n"
     return (
         f"ДААЛГАВАР: {instruction}\n\n"
         f"БАГШИЙН ХҮСЭЛТ: {message[:2000]}\n\n"
+        f"{kb}"
         "СУРАГЧИЙН КОНТЕКСТ (JSON):\n"
         f"{json.dumps(context, ensure_ascii=False, indent=2)}\n\n"
         "Дээрх контекстээс гадуур мэдээлэл бүү нэм. "
