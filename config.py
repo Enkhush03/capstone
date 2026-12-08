@@ -39,7 +39,10 @@ class Settings:
     data_processed_dir: Path = BASE_DIR / "data" / "processed"
     model_dir: Path = BASE_DIR / "models"
     reports_dir: Path = BASE_DIR / "reports"
-    db_path: Path = BASE_DIR / "data" / "earlysense_demo.db"
+    # Vercel (serverless) дээр зөвхөн /tmp бичигдэнэ. DB нь cold start бүрд демо өгөгдлөөр дахин үүснэ.
+    db_path: Path = (
+        Path("/tmp/earlysense_demo.db") if os.getenv("VERCEL") else BASE_DIR / "data" / "earlysense_demo.db"
+    )
 
     # Демо горимд SQLite ашиглана. Supabase тохируулбал REST API-аар холбогдоно.
     database_mode: str = os.getenv("DATABASE_MODE", "sqlite")  # sqlite | supabase
@@ -55,7 +58,7 @@ class Settings:
     # GenAI: Gemini эсвэл OpenAI. Түлхүүр байхгүй бол офлайн загвар ашиглана.
     genai_provider: str = os.getenv("GENAI_PROVIDER", "gemini")  # gemini | openai | offline
     gemini_api_key: str = os.getenv("GEMINI_API_KEY", "") or os.getenv("GOOGLE_API_KEY", "")
-    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     openai_api_key: str = os.getenv("OPENAI_API_KEY", "")
     openai_model: str = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
     genai_timeout: int = int(os.getenv("GENAI_TIMEOUT", "45"))
@@ -78,7 +81,10 @@ class Settings:
             self.reports_dir / "ml_evaluation",
             self.reports_dir / "genai_evaluation",
         ):
-            folder.mkdir(parents=True, exist_ok=True)
+            try:
+                folder.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                pass  # read-only файлын систем (serverless): үүсгэх шаардлагагүй
         self.secret_flags = {
             "gemini": bool(self.gemini_api_key),
             "openai": bool(self.openai_api_key),

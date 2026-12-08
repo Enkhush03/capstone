@@ -242,7 +242,8 @@ OULAD CSV
 capstone/
 ├── app.py                     # FastAPI эхлэх цэг
 ├── config.py                  # Зам, env, тохиргоо
-├── requirements.txt
+├── requirements.txt           # runtime (Vercel)
+├── requirements-dev.txt       # локал: сургалт, SHAP, тест
 ├── pytest.ini
 ├── .env.example
 ├── datasets.zip               # OULAD эх CSV (7 файл)
@@ -322,7 +323,7 @@ source .venv/bin/activate
 
 ```bash
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 ```
 
 ### 8.4 Орчны хувьсагч
@@ -841,7 +842,7 @@ Chrome headless:
 3. Build command:
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
 4. Start command:

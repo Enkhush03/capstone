@@ -1,0 +1,26 @@
+# Vercel-д илгээхгүй зүйлс. АНХААР: .vercelignore байвал .gitignore-ийг ашиглахгүй тул
+# нууц файлуудыг (.env) энд заавал жагсаана.
+.env
+.env.*
+.git
+/.history
+/.venv
+/venv
+__pycache__
+.pytest_cache
+/.vercel
+/design-system
+
+# Том өгөгдөл, сургалтын үр дүн (runtime-д хэрэггүй)
+/data/raw
+data/*.db
+data/*.csv
+data/processed/modeling_frame.csv
+/datasets.zip
+*.zip
+/models/random_forest.joblib
+/models/xgboost.joblib
+/reports
+/docs
+/scripts
+/tests

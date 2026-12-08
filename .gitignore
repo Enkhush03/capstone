@@ -39,3 +39,8 @@ reports/**/*.png.tmp
 # Түр файлууд
 *.log
 tmp/
+
+# Vercel
+.vercel/
+
+.vercel

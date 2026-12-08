@@ -70,8 +70,13 @@ class PredictionService:
                 self._defaults = json.loads(defaults_path.read_text(encoding="utf-8"))
 
             # SHAP TreeExplainer-ийг нэг удаа үүсгэнэ. Дараагийн хүсэлтүүд хурдан.
-            import shap
-            self._explainer = shap.TreeExplainer(self._model)
+            try:
+                import shap
+                self._explainer = shap.TreeExplainer(self._model)
+            except ImportError:
+                # shap (numba) нь serverless-д хэт том. XGBoost нь ижил TreeSHAP утгыг өөрөө тооцдог.
+                from ml.explainability import XGBContribExplainer
+                self._explainer = XGBContribExplainer(self._model)
 
     @property
     def metadata(self) -> dict:

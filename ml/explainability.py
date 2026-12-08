@@ -14,6 +14,21 @@ import pandas as pd
 from ml.feature_engineering import FEATURE_COLUMNS, FEATURE_LABELS_MN
 
 
+class XGBContribExplainer:
+    """
+    `shap.TreeExplainer`-ийн орлуулагч: XGBoost-ийн `pred_contribs=True` нь яг ижил
+    TreeSHAP утгыг (log-odds) буцаадаг. Сүүлийн багана нь bias тул хасна.
+    """
+
+    def __init__(self, model) -> None:
+        self._booster = model.get_booster()
+
+    def shap_values(self, X: pd.DataFrame) -> np.ndarray:
+        import xgboost as xgb
+
+        return self._booster.predict(xgb.DMatrix(X), pred_contribs=True)[:, :-1]
+
+
 def shap_vector(explainer, row: pd.DataFrame) -> np.ndarray:
     """
     Нэг мөрийн SHAP утгыг нэг хэмжээст массив болгож буцаана.

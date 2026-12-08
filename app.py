@@ -26,6 +26,9 @@ from config import BASE_DIR, settings
 from ml.predict import ModelNotReadyError, prediction_service
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+# httpx нь INFO түвшинд бүтэн URL бичдэг; Gemini-ийн URL-д API түлхүүр (?key=) байдаг тул логоос хаана.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 logger = logging.getLogger("earlysense")
 
 PUBLIC_DIR = BASE_DIR / "public"

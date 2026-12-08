@@ -1,14 +1,11 @@
-# EarlySense — Python dependencies
-# Хувилбарыг хэт чанга тогтоохгүй, гэхдээ шаардлагатай доод хувилбарыг заана.
+# EarlySense — runtime (Vercel/production). Сургалт, тест хийхэд requirements-dev.txt ашиглана.
+# shap, matplotlib, uvicorn-г оруулаагүй: Vercel-ийн 250 MB хязгаарт багтаах.
+# xgboost-cpu нь `xgboost`-тэй ижил модуль (GPU/NCCL-гүй, ~3 MB).
 fastapi>=0.115
-uvicorn[standard]>=0.30
 pandas>=2.2
 numpy>=1.26
 scikit-learn>=1.5
-xgboost>=2.1,<3
-shap>=0.46
+xgboost-cpu>=2.1,<3
 joblib>=1.4
-matplotlib>=3.9
 python-dotenv>=1.0
 httpx>=0.27
-pytest>=8.0,<9

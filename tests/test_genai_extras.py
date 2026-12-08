@@ -82,3 +82,23 @@ def test_rubric_summary(tmp_path):
     assert "Үнэлсэн хариулт: **2/3**" in text
     assert "**4.50**" in text and "**3.00**" in text   # zero_shot 4.5, few_shot 3.0
     assert "0.50" in text                              # дундаж зөрүү: (1 + 0) / 2
+
+
+def test_xgb_contrib_explainer_matches_shap():
+    """Serverless-д shap-гүй ажиллах орлуулагч нь shap.TreeExplainer-тэй ижил утга өгөх ёстой."""
+    import json
+
+    import pytest
+
+    shap = pytest.importorskip("shap")
+    from config import settings
+    from ml.explainability import XGBContribExplainer
+    from ml.predict import prediction_service
+
+    prediction_service.load()
+    demo = json.loads((settings.data_processed_dir / "demo_students.json").read_text(encoding="utf-8"))
+    X = pd.DataFrame([{c: float(demo[0]["features"][c]) for c in FEATURE_COLUMNS}])
+    model = prediction_service._model
+    expected = np.asarray(shap.TreeExplainer(model).shap_values(X))
+    actual = XGBContribExplainer(model).shap_values(X)
+    assert np.allclose(np.squeeze(expected), np.squeeze(actual), atol=1e-4)

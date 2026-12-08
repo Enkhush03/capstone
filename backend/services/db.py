@@ -36,12 +36,32 @@ def _today(offset_days: int = 0) -> str:
     return (date.today() + timedelta(days=offset_days)).isoformat()
 
 
+_ready = False
+
+
+def _ensure_ready() -> None:
+    """
+    Эхний холболтод хүснэгт үүсгэж, демо өгөгдлийг оруулна. Serverless орчинд
+    (Vercel) ASGI lifespan-д найдаж болохгүй, мөн /tmp дахь DB cold start бүрд хоосон байна.
+    """
+    global _ready
+    if _ready:
+        return
+    _ready = True  # init_db өөрөө connect() дууддаг тул давхар эхлүүлэхээс сэргийлнэ
+    try:
+        init_db()
+    except Exception:
+        _ready = False
+        raise
+
+
 @contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
     """
     SQLite холболт нээж, мөрүүдийг dict шиг ашиглах боломжтой болгоно.
     Ажил дууссаны дараа автоматаар commit/close хийнэ.
     """
+    _ensure_ready()
     settings.db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(settings.db_path, timeout=15)
     conn.row_factory = sqlite3.Row
