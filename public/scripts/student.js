@@ -96,7 +96,7 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
       </section>
 
-      <div class="grid grid-main mt-6">
+      <div class="grid grid-main profile-cols mt-6">
         <div class="stack">
           <article class="card">
             <div class="card-head">
@@ -165,7 +165,7 @@ document.addEventListener("DOMContentLoaded", () => {
         </div>
 
         <div class="stack">
-          <article class="card">
+          <article class="card card-explain">
             <div class="card-head">
               <div>
                 <h2 class="card-title">Эрсдэлийн тайлбар</h2>
@@ -262,20 +262,44 @@ document.addEventListener("DOMContentLoaded", () => {
       ES.emptyState(box, { icon: "scan-search", title: "SHAP мэдээлэл байхгүй", text: "Загварын тайлбар олдсонгүй." });
       return;
     }
-    const max = Math.max(...features.map((f) => Math.abs(Number(f.shap))), 0.0001);
-    box.innerHTML = features.slice(0, 6).map((f) => {
-      const pct = Math.max(4, Math.round((Math.abs(Number(f.shap)) / max) * 100));
-      return `<div class="feature-preview-row">
-        <div class="feature-preview-top">
-          <span class="feature-preview-name">${ES.escapeHtml(f.label_mn || f.feature)}</span>
-          <span class="feature-preview-value">${Number(f.value).toLocaleString("mn-MN")}</span>
+    const top = features.slice(0, 6);
+    const max = Math.max(...top.map((f) => Math.abs(Number(f.shap))), 0.0001);
+    const names = (list) => list.map((f) => f.label_mn || f.feature);
+    const up = top.filter((f) => f.direction === "increase");
+    const down = top.filter((f) => f.direction !== "increase");
+
+    // Эхлээд энгийн хэлээр дүгнэнэ, дараа нь нарийвчилсан зурвас.
+    const summary = [
+      up.length ? `Эрсдэлийг голчлон нэмэгдүүлсэн: <strong>${ES.escapeHtml(names(up).slice(0, 3).join(", "))}</strong>.` : "",
+      down.length ? `Бууруулсан: ${ES.escapeHtml(names(down).slice(0, 2).join(", "))}.` : "",
+    ].filter(Boolean).join(" ");
+
+    const rows = top.map((f) => {
+      const isUp = f.direction === "increase";
+      // Төвөөс хоёр тийш: нэмэгдүүлсэн нь баруун, бууруулсан нь зүүн. Өргөн = нөлөөний хувь / 2.
+      const half = Math.max(2, Math.round((Math.abs(Number(f.shap)) / max) * 50));
+      const label = f.label_mn || f.feature;
+      const effect = isUp ? "эрсдэлийг нэмэгдүүлсэн" : "эрсдэлийг бууруулсан";
+      return `<li class="driver ${isUp ? "up" : "down"}">
+        <div class="driver-head">
+          <span class="driver-name"><i data-lucide="${isUp ? "arrow-up-right" : "arrow-down-right"}" class="icon" aria-hidden="true"></i>${ES.escapeHtml(label)}</span>
+          <span class="driver-value">${Number(f.value).toLocaleString("mn-MN")}</span>
         </div>
-        <div class="feature-track">
-          <span class="feature-fill ${f.direction === "increase" ? "increase" : "decrease"}" style="width:${pct}%"></span>
+        <div class="driver-track" role="img" aria-label="${ES.escapeHtml(label)}: ${effect}, нөлөө ${Math.abs(Number(f.shap)).toFixed(2)}">
+          <span class="driver-fill" style="width:${half}%"></span>
         </div>
-        <span class="text-xs muted">${ES.escapeHtml(f.impact_mn || "")}</span>
-      </div>`;
+      </li>`;
     }).join("");
+
+    box.innerHTML = `
+      <p class="driver-summary">${summary}</p>
+      <ul class="driver-list">${rows}</ul>
+      <p class="driver-legend">
+        <span><i class="legend-swatch down"></i>Эрсдэлийг бууруулсан</span>
+        <span><i class="legend-swatch up"></i>Эрсдэлийг нэмэгдүүлсэн</span>
+        <span class="muted">Баганы утга = шинжийн бодит утга</span>
+      </p>`;
+    if (window.lucide) window.lucide.createIcons({ nodes: [box] });
   }
 
   function renderNotes(notes) {
