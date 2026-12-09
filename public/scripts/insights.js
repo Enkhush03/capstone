@@ -21,7 +21,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       renderModel(insightData.model);
       renderComparison(insightData.model);
       renderConfusion(insightData.model);
-      renderMethod(insightData.model, insightData.risk_bands);
+      renderMethod(insightData.model, insightData.risk_bands, insightData.risk_band_stats);
       shapNote.textContent = insightData.explanation_note_mn || "";
       if (window.lucide) window.lucide.createIcons();
     } catch (error) {
@@ -187,7 +187,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   /** Арга зүй, хязгаарлалтын жагсаалт. */
-  function renderMethod(model, bands) {
+  function renderMethod(model, bands, stats) {
     const list = document.getElementById("method-list");
     if (!model || !model.available) return;
     const target = typeof model.target_definition === "string"
@@ -201,6 +201,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       <div><dt>Таамаглах цонх</dt><dd>Эхний ${model.window_days} хоног</dd></div>
       <div><dt>Шийдвэрийн босго</dt><dd>${model.threshold}</dd></div>
       <div><dt>Эрсдэлийн зурвас</dt><dd>Бага ${ES.escapeHtml(bands?.low)} · Дунд ${ES.escapeHtml(bands?.moderate)} · Өндөр ${ES.escapeHtml(bands?.high)}</dd></div>
+      ${stats?.holdout ? `<div><dt>Бодит эрсдэл (шалгалт)</dt><dd>Бага ${Math.round(stats.holdout.low.actual_risk_rate * 100)}% · Дунд ${Math.round(stats.holdout.moderate.actual_risk_rate * 100)}% · Өндөр ${Math.round(stats.holdout.high.actual_risk_rate * 100)}%</dd></div>` : ""}
       <div><dt>Target</dt><dd style="max-width:280px;text-align:right">${ES.escapeHtml(target)}</dd></div>
       ${(model.limitations || []).map((l) => `<div><dt>Хязгаар</dt><dd style="max-width:280px;text-align:right;font-weight:500;color:var(--ink-soft)">${ES.escapeHtml(l)}</dd></div>`).join("")}`;
   }
@@ -213,6 +214,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     const category = risk.risk_category || "low";
     const scoreText = Number.isFinite(score) ? `${(score * 100).toFixed(0)}%` : "—";
     const marker = Number.isFinite(score) ? Math.max(2, Math.min(98, score * 100)) : 50;
+    const cut = data.risk_cutoffs || { moderate_at: 0.35, high_at: 0.6 };
+    const m = cut.moderate_at;
+    const h = cut.high_at;
     const desc = {
       low: "Загварын дохиогоор одоогоор бага түвшинд байна. Ердийн ажиглалтаа үргэлжлүүлнэ.",
       moderate: "Загварын дохио дунд түвшинд байна. Идэвх, үнэлгээг илүү ойр ажиглах нь зүйтэй.",
@@ -243,8 +247,8 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
         </div>
         <div class="band" aria-hidden="true">
-          <div class="band-track"><span class="band-marker" style="left:${marker}%"></span></div>
-          <div class="band-labels"><span>0% Бага</span><span>35%</span><span>60% Дунд</span><span>100%</span></div>
+          <div class="band-track" style="background:linear-gradient(90deg, var(--risk-low) 0 ${m * 100}%, var(--risk-moderate) ${m * 100}% ${h * 100}%, var(--risk-high) ${h * 100}% 100%)"><span class="band-marker" style="left:${marker}%"></span></div>
+          <div class="band-labels"><span style="flex:${m}">Бага</span><span style="flex:${h - m}">Дунд ${Math.round(m * 100)}–${Math.round(h * 100)}%</span><span style="flex:${1 - h};text-align:right">Өндөр ${Math.round(h * 100)}%+</span></div>
         </div>
       </div>
       <div class="callout callout-info mt-4">

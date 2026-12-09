@@ -116,9 +116,10 @@ class PredictionService:
         row = np.array([[clean[c] for c in FEATURE_COLUMNS]], dtype=float)
         score = float(self._model.predict_proba(row)[0, 1])
 
-        if score >= settings.risk_high_at:
+        moderate_at, high_at = settings.risk_cutoffs()
+        if score >= high_at:
             category = "high"
-        elif score >= settings.risk_moderate_at:
+        elif score >= moderate_at:
             category = "moderate"
         else:
             category = "low"

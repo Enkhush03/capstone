@@ -287,16 +287,63 @@ def _per_row_shap(explainer, row: pd.DataFrame) -> list[dict]:
     return items
 
 
-def _risk_category(score: float) -> str:
+HIGH_BAND_TARGET_PRECISION = 0.75
+
+
+def _risk_cutoffs(y_true: pd.Series, oof: np.ndarray, threshold: float) -> dict:
+    """
+    Эрсдэлийн ангиллын хилийг train-ийн out-of-fold таамгаас гаргана.
+
+    - moderate_at = шийдвэрийн босго. Ингэснээр «эрсдэлтэй гэж тэмдэглэгдсэн»
+      (score >= босго) = «дунд эсвэл өндөр». Өмнө нь 0.35 гэж тусдаа сонгосон
+      байсан тул босго «дунд» ангилалын дундуур орж байсан.
+    - high_at = score >= high_at үед бодит эрсдэлийн хувь (precision) нь
+      HIGH_BAND_TARGET_PRECISION-д хүрэх хамгийн бага хил (0.01 алхмаар).
+    Test өгөгдлийг ашиглахгүй.
+    """
+    y = np.asarray(y_true)
+    high_at = None
+    for cut in np.arange(round(threshold + 0.05, 2), 0.96, 0.01):
+        mask = oof >= cut
+        if mask.sum() >= 50 and y[mask].mean() >= HIGH_BAND_TARGET_PRECISION:
+            high_at = round(float(cut), 2)
+            break
+    if high_at is None:  # нөхцөл хангагдахгүй бол хуучин хил
+        high_at = max(round(threshold + 0.2, 2), settings.risk_high_at)
+    return {
+        "moderate_at": round(float(threshold), 2),
+        "high_at": high_at,
+        "high_band_target_precision": HIGH_BAND_TARGET_PRECISION,
+        "derived_from": "train out-of-fold таамаг (сурагчаар бүлэглэсэн CV)",
+    }
+
+
+def _risk_category(score: float, cutoffs: dict) -> str:
     """Score-г UI-д ашиглах 3 түвшин болгоно."""
-    if score >= settings.risk_high_at:
+    if score >= cutoffs["high_at"]:
         return "high"
-    if score >= settings.risk_moderate_at:
+    if score >= cutoffs["moderate_at"]:
         return "moderate"
     return "low"
 
 
+def _band_stats(y_true, scores: np.ndarray, cutoffs: dict) -> dict:
+    """Ангилал тус бүрийн хувь ба бодит эрсдэлтэй сурагчийн хувь."""
+    y = np.asarray(y_true)
+    cats = np.array([_risk_category(float(v), cutoffs) for v in scores])
+    out = {}
+    for name in ("low", "moderate", "high"):
+        mask = cats == name
+        out[name] = {
+            "share": round(float(mask.mean()), 4),
+            "actual_risk_rate": round(float(y[mask].mean()), 4) if mask.any() else None,
+            "n": int(mask.sum()),
+        }
+    return out
+
+
 def _build_demo_students(
+    cutoffs: dict,
     frame: pd.DataFrame,
     test_idx: pd.Index,
     probas: np.ndarray,
@@ -311,7 +358,7 @@ def _build_demo_students(
     """
     test_frame = frame.loc[test_idx].reset_index(drop=True)
     test_frame["risk_score"] = probas
-    test_frame["risk_category"] = test_frame["risk_score"].map(_risk_category)
+    test_frame["risk_category"] = test_frame["risk_score"].map(lambda v: _risk_category(float(v), cutoffs))
 
     picked = []
     for cat, n in [("high", 24), ("moderate", 24), ("low", 24)]:
@@ -491,6 +538,13 @@ def train() -> dict:
     # Босгыг зөвхөн train дээрх out-of-fold таамагаар сонгоно (test-ийг харахгүй).
     oof = cross_val_predict(best_model, X_train, y_train, cv=cv, groups=groups_train, method="predict_proba", n_jobs=-1)[:, 1]
     threshold = _best_threshold(y_train, oof)
+    cutoffs = _risk_cutoffs(y_train, oof, threshold)
+    band_stats = {
+        "train_oof": _band_stats(y_train, oof, cutoffs),
+        "holdout": _band_stats(y_test, probas[best_name], cutoffs),
+        "base_rate_train": round(float(y_train.mean()), 4),
+    }
+    print(f"      босго {threshold} | ангиллын хил: дунд >= {cutoffs['moderate_at']}, өндөр >= {cutoffs['high_at']}")
     for name in results:
         results[name]["holdout"]["selected_threshold"] = _metrics(y_test, probas[name], threshold)
     results[best_name]["selected"] = True
@@ -544,10 +598,12 @@ def train() -> dict:
         "selected_model": best_name,
         "selected_model_name": model_name_map[best_name],
         "threshold": threshold,
+        "risk_cutoffs": cutoffs,
+        "risk_band_stats": band_stats,
         "risk_bands": {
-            "low": f"score < {settings.risk_moderate_at}",
-            "moderate": f"{settings.risk_moderate_at} ≤ score < {settings.risk_high_at}",
-            "high": f"score ≥ {settings.risk_high_at}",
+            "low": f"score < {cutoffs['moderate_at']}",
+            "moderate": f"{cutoffs['moderate_at']} ≤ score < {cutoffs['high_at']}",
+            "high": f"score ≥ {cutoffs['high_at']}",
         },
         "global_shap_top": global_shap,
         "limitations": [
@@ -578,6 +634,7 @@ def train() -> dict:
     print("[6/6] Демо сурагчдын бодит таамаг + SHAP үүсгэж байна...")
     raw = load_raw(settings.data_raw_dir)
     demo = _build_demo_students(
+        cutoffs=cutoffs,
         frame=frame,
         test_idx=X_test.index,
         probas=probas[best_name],
@@ -660,7 +717,26 @@ def _write_markdown_report(metadata: dict, results: dict, best_name: str) -> Non
             lines.append(f"| {name} | {m['roc_auc']:.4f} | {m['pr_auc']:.4f} | {m['precision']:.4f} | {m['recall']:.4f} | {m['f1']:.4f} |")
         drop = results[best_name]["holdout"]["selected_threshold"]["roc_auc"] - tv["models"][best_name]["roc_auc"]
         lines += ["", f"- {best_name}-ийн ROC-AUC шинэ жилд үндсэн holdout-оос **{drop:.4f}**-аар буурсан. Энэ бол бодит орчинд хүлээх тоонд илүү ойр."]
+    bs = metadata["risk_band_stats"]
+    cut = metadata["risk_cutoffs"]
     lines += [
+        "",
+        "## Эрсдэлийн ангилал",
+        "",
+        f"- Дунд: score ≥ **{cut['moderate_at']}** (= шийдвэрийн босго), өндөр: score ≥ **{cut['high_at']}** "
+        f"(train OOF precision ≥ {cut['high_band_target_precision']}). Хилийг train-ийн out-of-fold таамгаас гаргасан.",
+        f"- Суурь түвшин (бодит эрсдэлтэй сурагчийн хувь, train): **{bs['base_rate_train']:.1%}**.",
+        "",
+        "| Ангилал | Train OOF: хувь / бодит эрсдэл | Holdout: хувь / бодит эрсдэл |",
+        "|---|---:|---:|",
+    ] + [
+        f"| {name} | {bs['train_oof'][name]['share']:.1%} / {bs['train_oof'][name]['actual_risk_rate']:.1%} | "
+        f"{bs['holdout'][name]['share']:.1%} / {bs['holdout'][name]['actual_risk_rate']:.1%} |"
+        for name in ("low", "moderate", "high")
+    ] + [
+        "",
+        "- «Дунд» ангилал нь суурь түвшинтэй ойролцоо: загвар энд тодорхой дүгнэлт өгөхгүй, "
+        "харин «бага» ба «өндөр» нь жинхэнэ ялгаатай.",
         "",
         "## Сонголтын үндэслэл",
         "",
@@ -721,6 +797,13 @@ def _write_slide_numbers(metadata: dict, results: dict, best_name: str) -> None:
         f"| Baseline (Logistic Regression) ROC-AUC | {lr['roc_auc']:.4f} (зөрүү {sel['roc_auc'] - lr['roc_auc']:+.4f}) |",
         f"| Хуурамч дохионы хувь (FP / бодит эрсдэлгүй) | {fp_rate:.1%} |",
     ]
+    bs = metadata["risk_band_stats"]["holdout"]
+    cut = metadata["risk_cutoffs"]
+    lines.append(
+        f"| Ангилал (бага < {cut['moderate_at']} ≤ дунд < {cut['high_at']} ≤ өндөр): бодит эрсдэл | "
+        f"{bs['low']['actual_risk_rate']:.0%} / {bs['moderate']['actual_risk_rate']:.0%} / {bs['high']['actual_risk_rate']:.0%} "
+        f"(суурь {metadata['risk_band_stats']['base_rate_train']:.0%}) |"
+    )
     if tv.get("available"):
         t = tv["models"][best_name]
         lines.append(f"| Хугацааны шалгалт ({tv['train_period'].split(' ')[0]} → {tv['test_period'].split(' ')[0]}) ROC-AUC | {t['roc_auc']:.4f} |")

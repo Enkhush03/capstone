@@ -80,7 +80,7 @@ def evaluate_case(case: dict, result: dict, profile: dict) -> dict:
     allowed = {
         round(float(context.get("risk", {}).get("score") or -1), 4),
         round(float(context.get("risk", {}).get("threshold") or -1), 4),
-        0.35, 0.60, 0.37,
+        *settings.risk_cutoffs(), float(context.get("risk", {}).get("threshold") or -1),
     }
     mentioned = numeric_tokens(text)
     factual = all(any(abs(num - allow) <= 0.011 for allow in allowed) for num in mentioned)

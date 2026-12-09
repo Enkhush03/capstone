@@ -11,6 +11,7 @@ EarlySense — ML загварын тестүүд.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -87,9 +88,10 @@ def test_prediction_categories_follow_risk_bands():
     prediction_service.load()
     result = prediction_service.predict({col: 0.0 for col in FEATURE_COLUMNS})
     score = result["risk_score"]
-    if score >= settings.risk_high_at:
+    moderate_at, high_at = settings.risk_cutoffs()
+    if score >= high_at:
         assert result["risk_category"] == "high"
-    elif score >= settings.risk_moderate_at:
+    elif score >= moderate_at:
         assert result["risk_category"] == "moderate"
     else:
         assert result["risk_category"] == "low"
@@ -231,3 +233,36 @@ def test_zero_activity_student_features_are_not_inverted():
     assert active["days_since_last_activity"] == 1
     assert active["last_activity_day"] == 26
     assert not frame[["inactive_days"]].isna().any().any()
+
+
+def test_risk_cutoffs_align_with_threshold_and_are_monotone(metadata):
+    """
+    «Дунд» ангиллын доод хил = шийдвэрийн босго (өмнө нь 0.35 гэж тусдаа байсан),
+    мөн ангилал өсөхөд бодит эрсдэлийн хувь өсөх ёстой.
+    """
+    cut = metadata["risk_cutoffs"]
+    assert cut["moderate_at"] == pytest.approx(metadata["threshold"], abs=0.005)
+    assert cut["high_at"] > cut["moderate_at"]
+    assert settings.risk_cutoffs() == (cut["moderate_at"], cut["high_at"])
+    for split in ("train_oof", "holdout"):
+        rates = [metadata["risk_band_stats"][split][b]["actual_risk_rate"] for b in ("low", "moderate", "high")]
+        assert rates[0] < rates[1] < rates[2], f"{split}: {rates}"
+    base = metadata["risk_band_stats"]["base_rate_train"]
+    assert metadata["risk_band_stats"]["holdout"]["low"]["actual_risk_rate"] < base
+    assert metadata["risk_band_stats"]["holdout"]["high"]["actual_risk_rate"] > base
+
+
+def test_demo_students_use_current_cutoffs():
+    demo = json.loads((settings.data_processed_dir / "demo_students.json").read_text(encoding="utf-8"))
+    moderate_at, high_at = settings.risk_cutoffs()
+    for s in demo:
+        score = s["prediction"]["risk_score"]
+        expected = "high" if score >= high_at else "moderate" if score >= moderate_at else "low"
+        assert s["prediction"]["risk_category"] == expected
+
+
+def test_genai_knowledge_mentions_current_cutoffs():
+    """Туслахын мэдлэгийн сан дахь ангиллын тоо загвартай таарч байх ёстой."""
+    text = (Path(__file__).resolve().parents[1] / "genai" / "knowledge" / "01_risk_signals.md").read_text(encoding="utf-8")
+    moderate_at, high_at = settings.risk_cutoffs()
+    assert f"{moderate_at:.2f}" in text and f"{high_at:.2f}" in text

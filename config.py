@@ -6,6 +6,7 @@ EarlySense — төслийн төв тохиргоо.
 """
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -64,7 +65,9 @@ class Settings:
     genai_timeout: int = int(os.getenv("GENAI_TIMEOUT", "45"))
 
     # Эрсдэлийн категорийн хязгаар. Эдгээр нь загварын score-д зориулсан
-    # босго бөгөөд эмнэлзүйн онош биш.
+    # босго бөгөөд эмнэлзүйн онош биш. Бодит утгыг сургалт өгөгдлөөс гаргаж
+    # model_metadata.json-д хадгалдаг (risk_cutoffs()). Доорх нь зөвхөн
+    # (1) ENV-ээр албадан дарах, (2) metadata байхгүй үеийн нөөц утга.
     risk_moderate_at: float = float(os.getenv("RISK_MODERATE_AT", "0.35"))
     risk_high_at: float = float(os.getenv("RISK_HIGH_AT", "0.60"))
 
@@ -99,6 +102,26 @@ class Settings:
     @property
     def metadata_path(self) -> Path:
         return self.model_dir / "model_metadata.json"
+
+    def risk_cutoffs(self) -> tuple[float, float]:
+        """
+        (moderate_at, high_at) — эрсдэлийн ангиллын хил. Нэг л эх сурвалж.
+        Дараалал: ENV …_OVERRIDE (хоёул тодорхойлсон бол) → model_metadata.json → нөөц утга.
+        Metadata-д moderate_at нь шийдвэрийн босготой таарна: босгоос дээш бүх
+        сурагч «дунд» эсвэл «өндөр» ангилалд орно, доош нь «бага».
+        """
+        # Анхаар: хуучин RISK_MODERATE_AT/RISK_HIGH_AT нь одоо зөвхөн нөөц утга.
+        # Албадан дарахдаа шинэ нэрийг (…_OVERRIDE) ашиглана; ингэснээр хуучин
+        # .env дахь 0.35/0.60 загварын хилийг чимээгүй дарахгүй.
+        override_m, override_h = os.getenv("RISK_MODERATE_OVERRIDE"), os.getenv("RISK_HIGH_OVERRIDE")
+        if override_m and override_h:
+            return float(override_m), float(override_h)
+        try:
+            meta = json.loads(self.metadata_path.read_text(encoding="utf-8"))
+            cut = meta.get("risk_cutoffs") or {}
+            return float(cut["moderate_at"]), float(cut["high_at"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return self.risk_moderate_at, self.risk_high_at
 
 
 # Бүх модуль энэ нэг объектыг импортолно.

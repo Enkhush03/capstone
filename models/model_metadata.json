@@ -1,6 +1,6 @@
 {
   "project": "EarlySense",
-  "trained_at": "2026-12-09T03:57:49+00:00",
+  "trained_at": "2026-12-09T04:15:25+00:00",
   "dataset": {
     "rows": 27538,
     "columns": 39,
@@ -285,10 +285,53 @@
   "selected_model": "xgboost",
   "selected_model_name": "XGBoost Classifier",
   "threshold": 0.38,
+  "risk_cutoffs": {
+    "moderate_at": 0.38,
+    "high_at": 0.64,
+    "high_band_target_precision": 0.75,
+    "derived_from": "train out-of-fold таамаг (сурагчаар бүлэглэсэн CV)"
+  },
+  "risk_band_stats": {
+    "train_oof": {
+      "low": {
+        "share": 0.382,
+        "actual_risk_rate": 0.2347,
+        "n": 8414
+      },
+      "moderate": {
+        "share": 0.3553,
+        "actual_risk_rate": 0.4284,
+        "n": 7827
+      },
+      "high": {
+        "share": 0.2627,
+        "actual_risk_rate": 0.7541,
+        "n": 5788
+      }
+    },
+    "holdout": {
+      "low": {
+        "share": 0.3852,
+        "actual_risk_rate": 0.2342,
+        "n": 2122
+      },
+      "moderate": {
+        "share": 0.3618,
+        "actual_risk_rate": 0.4405,
+        "n": 1993
+      },
+      "high": {
+        "share": 0.253,
+        "actual_risk_rate": 0.7783,
+        "n": 1394
+      }
+    },
+    "base_rate_train": 0.44
+  },
   "risk_bands": {
-    "low": "score < 0.35",
-    "moderate": "0.35 ≤ score < 0.6",
-    "high": "score ≥ 0.6"
+    "low": "score < 0.38",
+    "moderate": "0.38 ≤ score < 0.64",
+    "high": "score ≥ 0.64"
   },
   "global_shap_top": [
     {

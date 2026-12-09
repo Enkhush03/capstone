@@ -69,10 +69,12 @@ def insights(
     result: dict = {
         "model": _model_block(),
         "risk_bands": {
-            "low": f"< {settings.risk_moderate_at}",
-            "moderate": f"{settings.risk_moderate_at} – {settings.risk_high_at}",
-            "high": f"≥ {settings.risk_high_at}",
+            "low": f"< {settings.risk_cutoffs()[0]}",
+            "moderate": f"{settings.risk_cutoffs()[0]} – {settings.risk_cutoffs()[1]}",
+            "high": f"≥ {settings.risk_cutoffs()[1]}",
         },
+        "risk_cutoffs": dict(zip(("moderate_at", "high_at"), settings.risk_cutoffs())),
+        "risk_band_stats": prediction_service.metadata.get("risk_band_stats") if prediction_service.ready else None,
         "explanation_note_mn": (
             "SHAP утга нь загвар ямар шинжийг хэрхэн жинлэснийг харуулна. "
             "Энэ нь шалтгаан эсвэл онош биш; багш нэмэлт мэдээлэлтэй хамт үнэлнэ."

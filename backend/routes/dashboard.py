@@ -57,8 +57,5 @@ def get_meta(user: dict = Depends(current_user)) -> dict:
             "mode": "live" if settings.secret_flags.get("gemini") or settings.secret_flags.get("openai") else "offline",
             "provider": settings.genai_provider,
         },
-        "risk_bands": {
-            "moderate_at": settings.risk_moderate_at,
-            "high_at": settings.risk_high_at,
-        },
+        "risk_bands": dict(zip(("moderate_at", "high_at"), settings.risk_cutoffs())),
     }
