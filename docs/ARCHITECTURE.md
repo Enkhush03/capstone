@@ -210,7 +210,7 @@ data/raw/*.csv
                 ▼
         XGBoost сонголт
                 ▼
-        OOF F1 → threshold 0.37
+        OOF F1 → threshold 0.38
                 ▼
         holdout evaluation
                 ▼
@@ -337,7 +337,7 @@ form-action 'self'
 1. **FastAPI + static** — React-оос хөнгөн, шүүгчид шууд ажиллуулна.
 2. **SQLite demo** — API key/DB serverгүй.
 3. **XGBoost** — CV ROC-AUC, F1, recall-оор RF-ээс илүү.
-4. **Threshold 0.37** — OOF F1 максимум; recall-д ач холбогдол өгсөн.
+4. **Threshold 0.38** — OOF F1 максимум; recall-д ач холбогдол өгсөн.
 5. **Демограф хасах** — fairness.
 6. **Offline fallback** — түлхүүргүй орчинд ч демо ажиллана; хуурамч GenAI
    гэж хэлэхгүй.

@@ -187,3 +187,47 @@ def test_baseline_and_temporal_validation_reported(metadata):
     assert tv["available"] is True
     assert tv["train_period"].startswith("2013") and tv["test_period"].startswith("2014")
     assert 0.5 < tv["models"][metadata["selected_model"]]["roc_auc"] < 1.0
+
+
+def test_zero_activity_student_features_are_not_inverted():
+    """
+    28 хоногт огт идэвхгүй сурагчийн «идэвхгүй» feature-үүд зөв чиглэлтэй байх ёстой.
+    Өмнө нь inactive_days=NaN, inactive_last14=0, days_since_last_activity=0 болж,
+    хамгийн эрсдэлтэй сурагч «идэвхтэй» мэт харагдаж байсан.
+    """
+    import pandas as pd
+    from ml.feature_engineering import build_features
+
+    key = {"code_module": "AAA", "code_presentation": "2013J"}
+    info = pd.DataFrame([
+        {**key, "id_student": 1, "final_result": "Pass", "studied_credits": 60, "num_of_prev_attempts": 0},
+        {**key, "id_student": 2, "final_result": "Fail", "studied_credits": 60, "num_of_prev_attempts": 0},
+    ])
+    registration = pd.DataFrame([
+        {**key, "id_student": 1, "date_registration": -10, "date_unregistration": None},
+        {**key, "id_student": 2, "date_registration": -10, "date_unregistration": None},
+    ])
+    vle = pd.DataFrame([
+        {**key, "id_student": 1, "date": d, "total_clicks": 5} for d in (0, 3, 10, 26)
+    ])
+    assessments = pd.DataFrame([{**key, "id_assessment": 1, "assessment_type": "TMA", "date": 20, "weight": 10}])
+    student_assessment = pd.DataFrame([
+        {"id_assessment": 1, "id_student": 1, "date_submitted": 19, "is_banked": 0, "score": 80},
+    ])
+    courses = pd.DataFrame([{**key, "module_presentation_length": 250}])
+
+    frame = build_features(info, registration, vle, assessments, student_assessment, courses).set_index("id_student")
+    quiet = frame.loc[2]
+    assert quiet["total_clicks"] == 0
+    assert quiet["inactive_days"] == 28
+    assert quiet["inactive_last14"] == 14
+    assert quiet["days_since_last_activity"] == 28
+    assert quiet["last_activity_day"] == -1
+    assert quiet["activity_decline_ratio"] == 1.0
+    assert quiet["max_gap_days"] == 28
+    # Идэвхтэй сурагчид нөлөөлөөгүй
+    active = frame.loc[1]
+    assert active["inactive_days"] == 24
+    assert active["days_since_last_activity"] == 1
+    assert active["last_activity_day"] == 26
+    assert not frame[["inactive_days"]].isna().any().any()

@@ -279,12 +279,14 @@ def build_features(
     )
 
     # Идэвхгүй сурагчдын VLE утгыг 0 болгоно.
+    # Анхаар: "идэвхгүй байдал"-ыг илэрхийлэх feature-үүд (inactive_*,
+    # days_since_last_activity, last_activity_day, activity_decline_ratio)-ийг 0
+    # болгож БОЛОХГҮЙ. 0 нь «идэвхтэй» гэсэн эсрэг утга өгнө. Доор тусад нь зөв утгаар бөглөнө.
     zero_cols = [
         "total_clicks", "active_days", "mean_daily_clicks", "max_daily_clicks",
         "click_std", "week_1_clicks", "week_2_clicks", "week_3_clicks",
         "week_4_clicks", "click_trend_w1_w2", "click_trend_w3_w4",
-        "week34_vs_week12", "activity_decline_ratio", "active_days_last14",
-        "inactive_last14", "last_activity_day", "days_since_last_activity",
+        "week34_vs_week12", "active_days_last14",
         "n_submitted_28", "late_days_mean",
     ]
     # Огт идэвхгүй сурагч: хамгийн урт завсар = бүтэн цонх (28), налуу = 0.
@@ -294,6 +296,15 @@ def build_features(
         if col not in features.columns:
             features[col] = 0
         features[col] = features[col].fillna(0)
+
+    # VLE-д огт мөр байхгүй (28 хоногт 0 үйлдэл) сурагчийн «идэвхгүй» feature-үүд.
+    # Өмнө нь эдгээр 0 болж, «өнөөдөр идэвхтэй» гэсэн утгатай андуурагдаж байсан.
+    features["inactive_days"] = window_days - features["active_days"]
+    features["inactive_last14"] = 14 - features["active_days_last14"]
+    features["days_since_last_activity"] = features["days_since_last_activity"].fillna(window_days)
+    features["last_activity_day"] = features["last_activity_day"].fillna(-1)
+    # (0 + 1) / (0 + 1) = 1: идэвх өөрчлөгдөөгүй (хоёр талдаа 0).
+    features["activity_decline_ratio"] = features["activity_decline_ratio"].fillna(1.0)
 
     # Үнэлгээний тоо/хувь. Үнэлгээ байхгүй хичээлд 0 гэж үзнэ.
     features["n_due_28"] = features["n_due_28"].fillna(0)
