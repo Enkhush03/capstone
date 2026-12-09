@@ -37,11 +37,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
   searchInput.addEventListener("input", debouncedLoad);
   courseFilter.addEventListener("change", () => { state.course = courseFilter.value; state.page = 1; load(); });
-  riskFilter.addEventListener("change", () => { state.risk = riskFilter.value; state.page = 1; load(); });
+  const riskTabs = document.querySelectorAll("#risk-tabs .tab");
+  function syncTabs() {
+    riskTabs.forEach((t) => {
+      const on = t.dataset.risk === state.risk;
+      t.classList.toggle("active", on);
+      t.setAttribute("aria-pressed", String(on));
+    });
+  }
+  riskTabs.forEach((t) => t.addEventListener("click", () => {
+    state.risk = t.dataset.risk; riskFilter.value = state.risk; state.page = 1; syncTabs(); load();
+  }));
+  syncTabs();
+  riskFilter.addEventListener("change", () => { state.risk = riskFilter.value; state.page = 1; syncTabs(); load(); });
   sortFilter.addEventListener("change", () => { state.sort = sortFilter.value; state.page = 1; load(); });
   document.getElementById("reset-filters").addEventListener("click", () => {
     state.search = ""; state.course = ""; state.risk = ""; state.sort = "risk_desc"; state.page = 1;
-    searchInput.value = ""; courseFilter.value = ""; riskFilter.value = ""; sortFilter.value = "risk_desc";
+    searchInput.value = ""; courseFilter.value = ""; riskFilter.value = ""; sortFilter.value = "risk_desc"; syncTabs();
     load();
   });
 

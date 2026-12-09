@@ -70,10 +70,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       user.full_name = name;
       localStorage.setItem("earlysense_user", JSON.stringify(user));
     }
-    document.querySelector(".sidebar-user-name")?.replaceChildren(document.createTextNode(name));
+    document.querySelector(".me-name")?.replaceChildren(document.createTextNode(name));
     const topAvatar = document.querySelector(".topbar .avatar");
     if (topAvatar) topAvatar.textContent = ES.initials(name);
-    const sideAvatar = document.querySelector(".sidebar-user .avatar");
+    const sideAvatar = document.querySelector(".me-link .avatar");
     if (sideAvatar) sideAvatar.textContent = ES.initials(name);
     document.getElementById("settings-avatar").textContent = ES.initials(name);
     document.getElementById("settings-name").textContent = name;

@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Хянах самбар — EarlySense</title>
+  <title>Өнөөдөр — EarlySense</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles/tokens.css">
   <link rel="stylesheet" href="/styles/base.css">
   <link rel="stylesheet" href="/styles/layout.css">
@@ -17,156 +17,72 @@
 <body>
   <div id="app" data-page="dashboard">
     <div id="page-content">
-      <header class="page-head">
-        <div>
-          <span class="page-kicker"><i data-lucide="layout-dashboard" class="icon"></i>Өнөөдрийн тойм</span>
-          <h1 class="page-title" id="greeting">Сайн байна уу</h1>
-          <p class="page-subtitle" id="dashboard-subtitle">
-            Эхний 28 хоногийн идэвхэд тулгуурлан анхаарал шаардаж болзошгүй сурагчдыг нэгтгэв.
-          </p>
-        </div>
-        <div class="page-actions">
-          <a class="btn btn-secondary" href="/pages/insights.html">
-            <i data-lucide="brain-circuit" class="icon"></i>Загварын үнэлгээ
+
+      <!-- Нэг том мессеж: өнөөдөр хэн дээр анхаарах вэ -->
+      <section class="today" aria-labelledby="headline">
+        <p class="today-hello" id="greeting">Сайн байна уу</p>
+        <h1 class="today-headline" id="headline">
+          <span class="today-num skeleton" style="width:140px;height:84px"></span>
+          <span class="today-text skeleton" style="width:260px;height:38px"></span>
+        </h1>
+
+        <div class="risk-bar-wrap" id="risk-bar-wrap" aria-label="Эрсдэлийн хуваарь"></div>
+
+        <div class="today-actions" id="today-actions">
+          <a class="btn btn-primary btn-lg" id="start-btn" href="/pages/students.html?risk=high">
+            <i data-lucide="play" class="icon"></i>Эхлэх
           </a>
-          <a class="btn btn-primary" href="/pages/students.html">
-            <i data-lucide="users" class="icon"></i>Сурагчид харах
+          <a class="btn btn-secondary btn-lg" href="/pages/assistant.html">
+            <i data-lucide="sparkles" class="icon"></i>Туслахаас асуух
           </a>
         </div>
-      </header>
-
-      <!-- Demo төлөвийн тодорхой мэдэгдэл -->
-      <div class="callout callout-info mb-4" role="note" id="demo-notice">
-        <i data-lucide="info" class="icon"></i>
-        <span><strong>Демо өгөгдөл:</strong> сурагчид нь OULAD нээлттэй өгөгдлийн бодит мөрүүд, таамаг нь бодит XGBoost загварын гаралт юм.</span>
-      </div>
-
-      <!-- KPI cards -->
-      <section class="grid grid-4" aria-label="Гол үзүүлэлтүүд" id="kpi-grid">
-        <article class="card kpi fade-up"><div class="kpi-top"><span class="skeleton" style="width:80px"></span><span class="skeleton" style="width:40px;height:40px;border-radius:12px"></span></div><div class="skeleton" style="height:34px;width:90px"></div><div class="skeleton" style="height:14px;width:70%"></div></article>
-        <article class="card kpi fade-up"><div class="kpi-top"><span class="skeleton" style="width:90px"></span><span class="skeleton" style="width:40px;height:40px;border-radius:12px"></span></div><div class="skeleton" style="height:34px;width:70px"></div><div class="skeleton" style="height:14px;width:60%"></div></article>
-        <article class="card kpi fade-up"><div class="kpi-top"><span class="skeleton" style="width:100px"></span><span class="skeleton" style="width:40px;height:40px;border-radius:12px"></span></div><div class="skeleton" style="height:34px;width:60px"></div><div class="skeleton" style="height:14px;width:70%"></div></article>
-        <article class="card kpi fade-up"><div class="kpi-top"><span class="skeleton" style="width:80px"></span><span class="skeleton" style="width:40px;height:40px;border-radius:12px"></span></div><div class="skeleton" style="height:34px;width:50px"></div><div class="skeleton" style="height:14px;width:60%"></div></article>
       </section>
 
-      <!-- Charts -->
-      <section class="grid grid-main mt-6" aria-label="Идэвх ба эрсдэлийн график">
+      <!-- Эхлэх дараалал -->
+      <section class="queue-section" aria-labelledby="queue-title">
+        <div class="section-head">
+          <h2 id="queue-title">Эхлэх дараалал</h2>
+          <a class="link-arrow" id="queue-all" href="/pages/students.html?risk=high">Бүгд <i data-lucide="arrow-right" class="icon"></i></a>
+        </div>
+        <ol class="queue" id="queue">
+          <li class="queue-row"><span class="skeleton" style="height:44px;width:100%"></span></li>
+          <li class="queue-row"><span class="skeleton" style="height:44px;width:100%"></span></li>
+          <li class="queue-row"><span class="skeleton" style="height:44px;width:100%"></span></li>
+        </ol>
+      </section>
+
+      <!-- Хоёр жижиг самбар -->
+      <section class="grid grid-2 duo" aria-label="Нэмэлт мэдээлэл">
         <article class="card">
           <div class="card-head">
             <div>
-              <h2 class="card-title">Долоо хоногийн идэвх</h2>
-              <p class="card-sub">Бүх сурагчийн дундаж үйлдэл ба идэвхтэй өдрийн тоо</p>
+              <h2 class="card-title">Ангийн идэвх</h2>
+              <p class="card-sub" id="activity-sentence">&nbsp;</p>
             </div>
-            <span class="badge badge-neutral">1–4 дэх долоо хоног</span>
           </div>
-          <div class="chart-box" id="weekly-chart-wrap">
-            <div class="loading-block"><div class="skeleton" style="height:210px"></div></div>
+          <div class="chart-box sm" id="weekly-chart-wrap">
+            <div class="loading-block"><div class="skeleton" style="height:150px"></div></div>
           </div>
-          <p class="method-note mt-4">
-            <strong>Хэрхэн унших:</strong> багана нь тухайн долоо хоногийн дундаж үйлдлийн тоо,
-            шугам нь дундаж идэвхтэй өдрийн тоо. Буурах чиглэл нь нэмэлт асуулт асуух дохио болно.
-          </p>
         </article>
 
         <article class="card">
           <div class="card-head">
             <div>
-              <h2 class="card-title">Эрсдэлийн хуваарь</h2>
-              <p class="card-sub">Хамгийн сүүлийн загварын таамаг</p>
+              <h2 class="card-title">Дэмжлэг</h2>
+              <p class="card-sub" id="support-sentence">&nbsp;</p>
             </div>
+            <a class="btn btn-sage btn-sm" href="/pages/interventions.html"><i data-lucide="plus" class="icon"></i>Бүртгэх</a>
           </div>
-          <div class="chart-box" id="risk-chart-wrap">
-            <div class="loading-block"><div class="skeleton" style="height:210px"></div></div>
+          <div id="support-box">
+            <div class="loading-block"><div class="skeleton" style="height:120px"></div></div>
           </div>
-          <div class="chart-legend" id="risk-legend"></div>
-          <p class="method-note mt-4" id="risk-note"></p>
         </article>
       </section>
 
-      <!-- Model strip -->
-      <section class="model-strip mt-6" aria-label="Загварын мэдээлэл" id="model-strip">
-        <span class="model-strip-icon"><i data-lucide="brain-circuit" class="icon"></i></span>
-        <div class="model-strip-main">
-          <p class="model-strip-title">Загвар ачаалж байна…</p>
-          <p class="model-strip-sub">OULAD · эхний 28 хоног</p>
-        </div>
-        <div class="model-strip-metrics">
-          <div class="model-metric"><small>ROC-AUC</small><strong>—</strong></div>
-          <div class="model-metric"><small>Recall</small><strong>—</strong></div>
-          <div class="model-metric"><small>Босго</small><strong>—</strong></div>
-        </div>
-      </section>
-
-      <!-- Alerts + right column -->
-      <section class="grid grid-main mt-6" aria-label="Анхааруулга ба интервенц">
-        <article class="card">
-          <div class="card-head">
-            <div>
-              <h2 class="card-title">Анхаарал шаардаж болзошгүй</h2>
-              <p class="card-sub">Өндөр ба дунд эрсдэлийн дохиотой сурагчид</p>
-            </div>
-            <a class="link-arrow" href="/pages/students.html?risk=high">Бүгдийг харах <i data-lucide="arrow-right" class="icon"></i></a>
-          </div>
-          <div class="alert-list" id="alerts-list">
-            <div class="loading-block"><div class="skeleton" style="height:60px"></div><div class="skeleton" style="height:60px"></div><div class="skeleton" style="height:60px"></div></div>
-          </div>
-          <p class="method-note mt-4">
-            Эдгээр нь баталгаа биш, болзошгүй дохио. Багш профайл, идэвх, өөрийн ажиглалтаар шалгана.
-          </p>
-        </article>
-
-        <div class="stack">
-          <article class="card">
-            <div class="card-head">
-              <div>
-                <h2 class="card-title">Интервенцийн төлөв</h2>
-                <p class="card-sub">Одоогийн дэмжлэгийн явц</p>
-              </div>
-              <a class="link-arrow" href="/pages/interventions.html">Нээх <i data-lucide="arrow-right" class="icon"></i></a>
-            </div>
-            <div class="chart-box sm" id="intervention-chart-wrap">
-              <div class="loading-block"><div class="skeleton" style="height:150px"></div></div>
-            </div>
-          </article>
-
-          <article class="card">
-            <div class="card-head">
-              <h2 class="card-title">Хурдан үйлдэл</h2>
-            </div>
-            <div class="quick-actions">
-              <a class="quick-action" href="/pages/assistant.html">
-                <span class="quick-action-icon"><i data-lucide="sparkles" class="icon"></i></span>
-                <span><span class="quick-action-title">AI туслахаас санал авах</span><br><span class="quick-action-sub">Харилцааны мессеж, төлөвлөгөө</span></span>
-              </a>
-              <a class="quick-action" href="/pages/interventions.html">
-                <span class="quick-action-icon"><i data-lucide="hand-heart" class="icon"></i></span>
-                <span><span class="quick-action-title">Интервенц бүртгэх</span><br><span class="quick-action-sub">Дэмжлэгийн алхмаа тэмдэглэх</span></span>
-              </a>
-              <a class="quick-action" href="/pages/insights.html">
-                <span class="quick-action-icon"><i data-lucide="scan-search" class="icon"></i></span>
-                <span><span class="quick-action-title">SHAP тайлбар харах</span><br><span class="quick-action-sub">Загвар яагаад ингэж жинлэсэн</span></span>
-              </a>
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <!-- Recent predictions -->
-      <section class="card mt-6" aria-label="Сүүлийн таамаг">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">Сүүлийн таамаглалууд</h2>
-            <p class="card-sub">Загварын хамгийн сүүлийн гаралт</p>
-          </div>
-          <span class="badge badge-outline" id="prediction-count">—</span>
-        </div>
-        <div id="recent-predictions">
-          <div class="loading-block"><div class="skeleton" style="height:48px"></div><div class="skeleton" style="height:48px"></div></div>
-        </div>
-      </section>
-
-      <p class="method-note mt-6" id="footer-note">
-        EarlySense нь багшийн шийдвэрийг дэмжих хэрэгсэл. Загварын оноо нь онош биш.
+      <p class="today-foot" id="model-foot">
+        <i data-lucide="brain-circuit" class="icon"></i>
+        <span id="model-foot-text">Загварын мэдээлэл ачаалж байна…</span>
+        <a class="link-arrow" href="/pages/insights.html">Загвар харах <i data-lucide="arrow-right" class="icon"></i></a>
       </p>
     </div>
   </div>

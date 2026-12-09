@@ -1,6 +1,7 @@
 ﻿/* ============================================================
-   EarlySense — Dashboard page logic
-   API-аас KPI, график, анхааруулга, сүүлийн таамаг татаж render хийнэ.
+   EarlySense — "Өнөөдөр" (dashboard)
+   Нэг мессеж + эхлэх дараалал + хоёр жижиг самбар.
+   Backend-ийн одоо байгаа /api/dashboard, /api/students, /api/meta-г ашиглана.
    ============================================================ */
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -8,315 +9,185 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (!user) return;
 
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Өглөөний мэнд" : hour < 18 ? "Өдрийн мэнд" : "Оройн мэнд";
-  document.getElementById("greeting").textContent = `${greeting}, ${user.full_name.split(" ")[0]}`;
+  const hello = hour < 12 ? "Өглөөний мэнд" : hour < 18 ? "Өдрийн мэнд" : "Оройн мэнд";
+  document.getElementById("greeting").textContent = `${hello}, ${user.full_name.split(" ")[0]}`;
 
-  let riskChart = null;
   let weeklyChart = null;
-  let interventionChart = null;
+  const QUEUE_SIZE = 5;
 
   try {
-    const [data, meta] = await Promise.all([ES.api.get("/api/dashboard"), ES.api.get("/api/meta")]);
-    renderMetrics(data);
-    renderRiskChart(data);
-    renderWeeklyChart(data);
-    renderInterventionChart(data);
-    renderAlerts(data.alerts);
-    renderRecent(data.recent_predictions);
-    renderModelStrip(meta);
-    document.getElementById("prediction-count").textContent = `${data.recent_predictions.length} бичлэг`;
-    if (data.demo_notice) {
-      document.getElementById("demo-notice").innerHTML =
-        `<i data-lucide="info" class="icon"></i><span><strong>Демо өгөгдөл:</strong> ${ES.escapeHtml(data.demo_notice)}</span>`;
-    }
-    if (window.lucide) window.lucide.createIcons();
+    const [dash, list, meta] = await Promise.all([
+      ES.api.get("/api/dashboard"),
+      ES.api.get(`/api/students?sort=risk_desc&page_size=${QUEUE_SIZE}`),
+      ES.api.get("/api/meta"),
+    ]);
+    renderHeadline(dash);
+    renderQueue(list.items, dash.risk_distribution);
+    renderActivity(dash.weekly_trend || []);
+    renderSupport(dash);
+    renderModelFoot(meta.model || {});
+    wireStart(list.items);
   } catch (error) {
     ES.toast(error.message, "error");
-    document.getElementById("alerts-list").innerHTML =
-      `<div class="callout callout-danger"><i data-lucide="alert-triangle" class="icon"></i><span>${ES.escapeHtml(error.message)}</span></div>`;
-    if (window.lucide) window.lucide.createIcons();
+    ES.errorState(document.getElementById("queue"), error.message, () => location.reload());
   }
+  if (window.lucide) window.lucide.createIcons();
 
-  /** Дээд талын 4 KPI картыг бөглөнө. */
-  function renderMetrics(data) {
-    const m = data.metrics;
-    const riskTotal = Object.values(data.risk_distribution).reduce((a, b) => a + b, 0);
-    const monitoredPct = riskTotal ? Math.round((m.monitored / riskTotal) * 100) : 0;
-    const cards = [
-      {
-        label: "Нийт сурагч", value: ES.formatNumber(m.total_students), icon: "users", tone: "navy",
-        meta: `${data.courses.length} хичээл / модуль`,
-      },
-      {
-        label: "Хянаж буй сурагч", value: ES.formatNumber(m.monitored), icon: "radar", tone: "warm",
-        meta: `Нийт сурагчийн ${monitoredPct}% дунд/өндөр дохиотой`,
-      },
-      {
-        label: "Дэмжлэг авч буй", value: ES.formatNumber(m.receiving_support), icon: "hand-heart", tone: "sage",
-        meta: "Идэвхтэй интервенцийн тоо",
-      },
-      {
-        label: "Одоогийн долоо хоног", value: m.current_week || "—", icon: "calendar-range", tone: "navy",
-        meta: "28 хоногийн цонхны 4 дэх долоо хоног",
-      },
-    ];
-    document.getElementById("kpi-grid").innerHTML = cards.map((c, i) => `
-      <article class="card kpi" style="animation-delay:${i * 40}ms">
-        <span class="kpi-accent" aria-hidden="true"></span>
-        <div class="kpi-top">
-          <span class="kpi-label">${ES.escapeHtml(c.label)}</span>
-          <span class="kpi-icon ${c.tone}"><i data-lucide="${c.icon}" class="icon"></i></span>
-        </div>
-        <div class="kpi-value">${ES.escapeHtml(c.value)}</div>
-        <div class="kpi-meta"><i data-lucide="info" class="icon"></i>${ES.escapeHtml(c.meta)}</div>
-      </article>`).join("");
-  }
-
-  /** Эрсдэлийн doughnut график. Төвд нийт тоог бичнэ. */
-  function renderRiskChart(data) {
-    const wrap = document.getElementById("risk-chart-wrap");
+  /** Том тоо + нэг өгүүлбэр + эрсдэлийн тууз. */
+  function renderHeadline(data) {
     const dist = data.risk_distribution;
-    const values = [dist.low, dist.moderate, dist.high];
-    const total = values.reduce((a, b) => a + b, 0);
-
-    document.getElementById("risk-legend").innerHTML = [
-      ["Бага", "var(--risk-low)", dist.low],
-      ["Дунд", "var(--risk-moderate)", dist.moderate],
-      ["Өндөр", "var(--risk-high)", dist.high],
-    ].map(([label, color, value]) => `
-      <span class="legend-item">
-        <span class="legend-swatch" style="background:${color}"></span>
-        ${label}: <strong>${ES.formatNumber(value)}</strong>
-      </span>`).join("");
-
-    document.getElementById("risk-note").innerHTML =
-      `Нийт <strong>${ES.formatNumber(total)}</strong> сурагчийн хамгийн сүүлийн таамаг. ` +
-      "Эрсдэлийн түвшин нь онош биш, нэмэлт анхаарал шаардаж болзошгүй дохио.";
-
-    if (!window.Chart || total === 0) {
-      wrap.innerHTML = `<div class="chart-fallback">График харуулах өгөгдөл байхгүй</div>`;
-      return;
+    const high = dist.high || 0;
+    const h1 = document.getElementById("headline");
+    if (high > 0) {
+      h1.innerHTML = `<span class="today-num">${ES.formatNumber(high)}</span>
+        <span class="today-text">сурагч таны анхаарлыг хүлээж байна</span>`;
+    } else {
+      h1.innerHTML = `<span class="today-text solo">Өнөөдөр яаралтай анхаарах сурагч алга</span>`;
     }
 
-    const centerText = {
-      id: "centerText",
-      afterDraw(chart) {
-        const { ctx, chartArea } = chart;
-        const x = (chartArea.left + chartArea.right) / 2;
-        const y = (chartArea.top + chartArea.bottom) / 2;
-        ctx.save();
-        ctx.textAlign = "center";
-        ctx.fillStyle = "#142D4E";
-        ctx.font = "700 28px Inter, sans-serif";
-        ctx.fillText(String(total), x, y + 4);
-        ctx.fillStyle = "#71808E";
-        ctx.font = "500 11px Inter, sans-serif";
-        ctx.fillText("сурагч", x, y + 22);
-        ctx.restore();
-      },
-    };
+    const total = (dist.low || 0) + (dist.moderate || 0) + (dist.high || 0);
+    const parts = [
+      { key: "high", label: "Өндөр", n: dist.high || 0 },
+      { key: "moderate", label: "Дунд", n: dist.moderate || 0 },
+      { key: "low", label: "Бага", n: dist.low || 0 },
+    ];
+    document.getElementById("risk-bar-wrap").innerHTML = total === 0 ? "" : `
+      <div class="risk-bar" role="img"
+           aria-label="${parts.map((p) => `${p.label} ${p.n}`).join(", ")}">
+        ${parts.filter((p) => p.n).map((p) =>
+          `<span class="seg ${p.key}" style="flex:${p.n}"></span>`).join("")}
+      </div>
+      <ul class="risk-legend">
+        ${parts.map((p) => `<li><a href="/pages/students.html?risk=${p.key}">
+          <span class="dot ${p.key}" aria-hidden="true"></span><strong>${ES.formatNumber(p.n)}</strong> ${p.label}</a></li>`).join("")}
+      </ul>`;
 
-    riskChart = ES.destroyChart(riskChart);
-    riskChart = ES.mountChart(wrap, {
-      type: "doughnut",
-      data: {
-        labels: ["Бага", "Дунд", "Өндөр"],
-        datasets: [{
-          data: values,
-          backgroundColor: ["#6E9B7F", "#E9B978", "#D98282"],
-          borderColor: "#FFFFFF",
-          borderWidth: 3,
-          hoverOffset: 4,
-        }],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        cutout: "70%",
-        plugins: { legend: { display: false }, tooltip: { padding: 10 } },
-      },
-      plugins: [centerText],
-    });
+    document.getElementById("queue-all").innerHTML =
+      `Бүгд ${high ? `(${ES.formatNumber(high)})` : ""} <i data-lucide="arrow-right" class="icon"></i>`;
   }
 
-  /** Долоо хоногийн дундаж идэвхийн bar + line график. */
-  function renderWeeklyChart(data) {
+  /** "Эхлэх" товч эхний сурагчийн профайл руу очно. */
+  function wireStart(items) {
+    const btn = document.getElementById("start-btn");
+    if (items && items.length) btn.href = `/pages/student.html?id=${encodeURIComponent(items[0].id)}`;
+  }
+
+  /** Нэг мөрийн шалтгаан. Backend-ийн тайлбарыг давхардуулахгүй, өгөгдлөөс шууд гаргана. */
+  function reasonOf(s) {
+    const spark = s.spark || [];
+    if (Number(s.activity_total) === 0) return { icon: "moon", text: "Огт идэвхгүй" };
+    if (spark.length && Number(spark[spark.length - 1]) === 0) return { icon: "moon", text: "Сүүлийн долоо хоногт идэвхгүй" };
+    if (s.trend === "down") return { icon: "trending-down", text: "Идэвх буурч байна" };
+    return { icon: "activity", text: "Идэвх бага байна" };
+  }
+
+  function renderQueue(items, dist) {
+    const box = document.getElementById("queue");
+    if (!items.length) {
+      box.outerHTML = `<div class="queue-empty"><i data-lucide="check-circle-2" class="icon"></i>
+        Өнөөдөр дараалалд сурагч алга. Сайн ажил!</div>`;
+      return;
+    }
+    box.innerHTML = items.map((s, i) => {
+      const reason = reasonOf(s);
+      const href = `/pages/student.html?id=${encodeURIComponent(s.id)}`;
+      const cat = ["low", "moderate", "high"].includes(s.risk_category) ? s.risk_category : "low";
+      return `<li class="queue-row risk-${cat}" style="--i:${i}">
+        <span class="queue-rank" aria-hidden="true">${i + 1}</span>
+        <div class="queue-who">
+          <a class="queue-name" href="${href}">${ES.escapeHtml(s.full_name)}</a>
+          <span class="queue-course">${ES.escapeHtml(s.course_code)}</span>
+        </div>
+        <span class="queue-reason"><i data-lucide="${reason.icon}" class="icon"></i>${reason.text}</span>
+        <span class="queue-strip" title="Сүүлийн 4 долоо хоногийн идэвх">${ES.sparkline(s.spark, s.trend === "down" || Number((s.spark || [])[3]) === 0)}</span>
+        ${ES.riskPill(cat)}
+        <a class="btn btn-dark btn-sm queue-go" href="${href}" aria-label="${ES.escapeHtml(s.full_name)} — ярилцах">
+          Ярилцах<i data-lucide="arrow-right" class="icon"></i>
+        </a>
+      </li>`;
+    }).join("");
+  }
+
+  /** Ангийн идэвх — нэг цуваа, нэг өгүүлбэр. */
+  function renderActivity(trend) {
     const wrap = document.getElementById("weekly-chart-wrap");
-    const trend = data.weekly_trend || [];
+    const sentence = document.getElementById("activity-sentence");
     if (!window.Chart || trend.length === 0) {
       wrap.innerHTML = `<div class="chart-fallback">Идэвхийн өгөгдөл байхгүй</div>`;
+      sentence.textContent = "";
       return;
     }
+    const first = Number(trend[0].avg_activity);
+    const last = Number(trend[trend.length - 1].avg_activity);
+    if (first > 0) {
+      const pct = Math.round(Math.abs((last - first) / first) * 100);
+      sentence.textContent = last < first
+        ? `1-р долоо хоногоос ${pct}% буурсан`
+        : last > first ? `1-р долоо хоногоос ${pct}% өссөн` : "Долоо хоногуудад ижил түвшинд байна";
+    } else {
+      sentence.textContent = "Дундаж үйлдлийн тоо, долоо хоногоор";
+    }
+
     weeklyChart = ES.destroyChart(weeklyChart);
     weeklyChart = ES.mountChart(wrap, {
-      data: {
-        labels: trend.map((t) => `${t.week_number}-р долоо хоног`),
-        datasets: [
-          {
-            type: "bar",
-            label: "Дундаж үйлдэл",
-            data: trend.map((t) => Number(t.avg_activity)),
-            backgroundColor: "rgba(168, 201, 181, .75)",
-            hoverBackgroundColor: "#A8C9B5",
-            borderRadius: 7,
-            borderSkipped: false,
-            maxBarThickness: 52,
-            yAxisID: "y",
-          },
-          {
-            type: "line",
-            label: "Идэвхтэй өдөр (дундаж)",
-            data: trend.map((t) => Number(t.avg_active_days)),
-            borderColor: "#142D4E",
-            backgroundColor: "#142D4E",
-            borderWidth: 2,
-            pointRadius: 3,
-            pointHoverRadius: 5,
-            tension: .35,
-            yAxisID: "y1",
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: "index", intersect: false },
-        plugins: {
-          legend: { position: "bottom" },
-          tooltip: { padding: 11, displayColors: true },
-        },
-        scales: {
-          x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false } },
-          y: {
-            beginAtZero: true,
-            grid: { color: "rgba(228,224,210,.65)" },
-            title: { display: true, text: "Үйлдлийн тоо", color: "#71808E", font: { size: 10 } },
-          },
-          y1: {
-            beginAtZero: true, position: "right",
-            grid: { drawOnChartArea: false },
-            title: { display: true, text: "Идэвхтэй өдөр", color: "#71808E", font: { size: 10 } },
-            ticks: { stepSize: 1 },
-          },
-        },
-      },
-    });
-  }
-
-  /** Интервенцийн статусын horizontal bar. */
-  function renderInterventionChart(data) {
-    const wrap = document.getElementById("intervention-chart-wrap");
-    const labels = { planned: "Төлөвлөсөн", in_progress: "Явагдаж байна", completed: "Дууссан", requires_follow_up: "Дахин холбогдох" };
-    const colors = ["#7895A8", "#4E6E9B", "#6E9B7F", "#E9B978"];
-    const entries = Object.entries(data.intervention_status);
-    const total = entries.reduce((sum, [, n]) => sum + n, 0);
-    if (!window.Chart || total === 0) {
-      wrap.innerHTML = `<div class="chart-fallback">Одоогоор интервенц бүртгэгдээгүй</div>`;
-      return;
-    }
-    interventionChart = ES.destroyChart(interventionChart);
-    interventionChart = ES.mountChart(wrap, {
       type: "bar",
       data: {
-        labels: entries.map(([key]) => labels[key] || key),
+        labels: trend.map((t) => `${t.week_number}-р 7 хоног`),
         datasets: [{
-          data: entries.map(([, n]) => n),
-          backgroundColor: colors,
-          borderRadius: 5,
-          maxBarThickness: 18,
+          label: "Дундаж үйлдэл",
+          data: trend.map((t) => Number(t.avg_activity)),
+          backgroundColor: trend.map((_, i) => (i === trend.length - 1 ? "#0B7A75" : "#BFE3DE")),
+          hoverBackgroundColor: "#0B7A75",
+          borderRadius: 8,
+          borderSkipped: false,
+          maxBarThickness: 56,
         }],
       },
       options: {
-        indexAxis: "y",
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false }, tooltip: { padding: 9 } },
+        plugins: { legend: { display: false }, tooltip: { padding: 10 } },
         scales: {
-          x: { beginAtZero: true, grid: { color: "rgba(228,224,210,.6)" }, ticks: { precision: 0 } },
-          y: { grid: { display: false } },
+          x: { grid: { display: false }, border: { display: false }, ticks: { maxRotation: 0, autoSkip: false } },
+          y: { beginAtZero: true, border: { display: false }, grid: { color: "rgba(220,227,232,.8)" }, ticks: { maxTicksLimit: 4 } },
         },
       },
     });
   }
 
-  /** Анхааруулгын жагсаалт. */
-  function renderAlerts(alerts) {
-    const box = document.getElementById("alerts-list");
-    if (!alerts.length) {
+  /** Дэмжлэг: том тоо + 4 төлөвийн хураангуй. */
+  function renderSupport(data) {
+    const box = document.getElementById("support-box");
+    const labels = { planned: "Төлөвлөсөн", in_progress: "Явагдаж байна", completed: "Дууссан", requires_follow_up: "Дахин холбогдох" };
+    const tones = { planned: "var(--muted-blue)", in_progress: "#3F6FA8", completed: "var(--risk-low)", requires_follow_up: "var(--risk-moderate)" };
+    const entries = Object.entries(data.intervention_status || {});
+    const total = entries.reduce((sum, [, n]) => sum + n, 0);
+    const active = data.metrics.receiving_support || 0;
+    document.getElementById("support-sentence").textContent =
+      active ? `${ES.formatNumber(active)} сурагч одоо дэмжлэг авч байна` : "Одоогоор дэмжлэг бүртгэгдээгүй";
+
+    if (total === 0) {
       ES.emptyState(box, {
-        icon: "check-circle-2", title: "Одоогоор анхааруулга байхгүй",
-        text: "Дунд болон өндөр эрсдэлийн дохиотой сурагч бүртгэгдээгүй байна.",
+        icon: "hand-heart", title: "Дэмжлэг бүртгээгүй",
+        text: "Сурагчтай ярилцсаныхаа дараа алхмаа энд тэмдэглэнэ.",
       });
       return;
     }
-    box.innerHTML = alerts.map((a) => `
-      <div class="alert-item">
-        <span class="avatar">${ES.escapeHtml(ES.initials(a.full_name))}</span>
-        <div class="alert-main">
-          <a class="alert-name" href="/pages/student.html?id=${encodeURIComponent(a.id)}">${ES.escapeHtml(a.full_name)}</a>
-          <div class="alert-meta">
-            <span>${ES.escapeHtml(a.course_code)}</span>
-            <span class="dot-sep"></span>
-            ${ES.riskPill(a.risk_category)}
-            <span class="dot-sep"></span>
-            <span>${ES.daysAgo(a.prediction_date)}</span>
-          </div>
-        </div>
-        <div class="alert-score">${(Number(a.risk_score) * 100).toFixed(0)}%<small>оноо</small></div>
-        <a class="icon-btn" href="/pages/student.html?id=${encodeURIComponent(a.id)}" aria-label="${ES.escapeHtml(a.full_name)}-ийн профайл">
-          <i data-lucide="chevron-right" class="icon"></i>
-        </a>
-      </div>`).join("");
+    box.innerHTML = `
+      <div class="support-bar" role="img" aria-label="${entries.map(([k, n]) => `${labels[k] || k} ${n}`).join(", ")}">
+        ${entries.filter(([, n]) => n).map(([k, n]) => `<span style="flex:${n};background:${tones[k] || "var(--muted-blue)"}"></span>`).join("")}
+      </div>
+      <ul class="support-list">
+        ${entries.map(([k, n]) => `<li>
+          <span class="swatch" style="background:${tones[k] || "var(--muted-blue)"}" aria-hidden="true"></span>
+          <span>${labels[k] || k}</span><strong>${ES.formatNumber(n)}</strong></li>`).join("")}
+      </ul>`;
   }
 
-  /** Сүүлийн таамаглалын хүснэгт. */
-  function renderRecent(items) {
-    const box = document.getElementById("recent-predictions");
-    if (!items.length) {
-      ES.emptyState(box, { icon: "inbox", title: "Таамаг байхгүй", text: "Загвар ажилласны дараа энд харагдана." });
-      return;
-    }
-    box.innerHTML = `<div class="table-wrap">
-      <table class="table">
-        <thead><tr><th>Сурагч</th><th>Хичээл</th><th>Эрсдэл</th><th class="num">Оноо</th><th>Огноо</th><th></th></tr></thead>
-        <tbody>
-          ${items.map((r) => `<tr>
-            <td><div class="student-cell">
-              <span class="avatar sm">${ES.escapeHtml(ES.initials(r.full_name))}</span>
-              <span><a class="table-link student-cell-name" href="/pages/student.html?id=${encodeURIComponent(r.id)}">${ES.escapeHtml(r.full_name)}</a>
-              <span class="student-cell-code">${ES.escapeHtml(r.student_code)}</span></span>
-            </div></td>
-            <td>${ES.escapeHtml(r.course_code)}</td>
-            <td>${ES.riskPill(r.risk_category)}</td>
-            <td class="num">${(Number(r.risk_score) * 100).toFixed(0)}%</td>
-            <td class="text-sm muted">${ES.formatDate(r.prediction_date)}</td>
-            <td><a class="link-arrow" href="/pages/insights.html?id=${encodeURIComponent(r.id)}">Тайлбар <i data-lucide="arrow-up-right" class="icon"></i></a></td>
-          </tr>`).join("")}
-        </tbody>
-      </table></div>`;
-    if (window.lucide) window.lucide.createIcons({ nodes: [box] });
-  }
-
-  /** Загварын мэдээллийн тууз. */
-  function renderModelStrip(meta) {
-    const strip = document.getElementById("model-strip");
-    const model = meta.model || {};
-    strip.innerHTML = `
-      <span class="model-strip-icon"><i data-lucide="brain-circuit" class="icon"></i></span>
-      <div class="model-strip-main">
-        <p class="model-strip-title">${ES.escapeHtml(model.name || "Загвар ачаалагдаагүй")}</p>
-        <p class="model-strip-sub">${model.dataset || "OULAD"} · ${model.features || 0} шинж · 28 хоног</p>
-      </div>
-      <div class="model-strip-metrics">
-        <div class="model-metric"><small>ROC-AUC</small><strong>${model.roc_auc ?? "—"}</strong></div>
-        <div class="model-metric"><small>Recall</small><strong>${model.recall ?? "—"}</strong></div>
-        <div class="model-metric"><small>Босго</small><strong>${model.threshold ?? "—"}</strong></div>
-      </div>
-      <a class="btn btn-sm" style="background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.16);color:#fff"
-         href="/pages/insights.html">
-        <i data-lucide="scan-search" class="icon"></i>Загварын үнэлгээ
-      </a>`;
-    if (window.lucide) window.lucide.createIcons({ nodes: [strip] });
+  function renderModelFoot(model) {
+    const el = document.getElementById("model-foot-text");
+    el.textContent = model.name
+      ? `${model.name}, ROC-AUC ${model.roc_auc ?? "—"}. Демо өгөгдөл (OULAD), оноо нь онош биш.`
+      : "Загвар ачаалагдаагүй байна.";
   }
 });
-

@@ -7,7 +7,7 @@
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles/tokens.css">
   <link rel="stylesheet" href="/styles/base.css">
   <link rel="stylesheet" href="/styles/layout.css">
@@ -20,29 +20,17 @@
       <header class="page-head">
         <div>
           <span class="page-kicker"><i data-lucide="hand-heart" class="icon"></i>Дэмжлэгийн хяналт</span>
-          <h1 class="page-title">Интервенц</h1>
-          <p class="page-subtitle">
-            Сурагч бүрийн дэмжлэгийн алхмыг төлөвлөж, явц, үр дүнг хянана.
-            Энэ нь багшийн шийдвэрийг бүртгэх хэрэгсэл, автомат шийдвэр биш.
-          </p>
+          <h1 class="page-title">Дэмжлэг</h1>
         </div>
         <div class="page-actions">
           <button class="btn btn-primary" id="new-intervention" type="button">
-            <i data-lucide="plus" class="icon"></i>Шинэ интервенц
+            <i data-lucide="plus" class="icon"></i>Шинэ дэмжлэг
           </button>
         </div>
       </header>
 
-      <div class="callout callout-warn mb-4">
-        <i data-lucide="info" class="icon"></i>
-        <span>
-          <strong>Демо бичлэг:</strong> эхний интервенц, тэмдэглэлүүд нь демо зориулалттай.
-          Шинээр үүсгэсэн бичлэг таны локал SQLite DB-д хадгалагдана.
-        </span>
-      </div>
-
       <!-- Тоолол -->
-      <section class="grid grid-4" id="intervention-kpis" aria-label="Интервенцийн тоолол">
+      <section class="grid grid-4 hidden" id="intervention-kpis" aria-label="Интервенцийн тоолол">
         <article class="card kpi"><div class="skeleton" style="height:34px;width:50%"></div><div class="skeleton" style="height:14px;width:70%"></div></article>
         <article class="card kpi"><div class="skeleton" style="height:34px;width:50%"></div><div class="skeleton" style="height:14px;width:70%"></div></article>
         <article class="card kpi"><div class="skeleton" style="height:34px;width:50%"></div><div class="skeleton" style="height:14px;width:70%"></div></article>
@@ -62,13 +50,7 @@
         <div class="kanban-col"><div class="kanban-empty">Ачаалж байна…</div></div>
       </section>
 
-      <div class="callout callout-plain mt-6">
-        <i data-lucide="shield-check" class="icon"></i>
-        <span>
-          Интервенцийн тэмдэглэлд эмнэлгийн онош, гутаан доромжлол, шаардлагагүй хувийн
-          мэдээлэл бүү бичээрэй. Зөвхөн боловсролын дэмжлэгт шаардлагатай мэдээллийг хадгална.
-        </span>
-      </div>
+      <p class="method-note mt-6">Онош, гутаан доромжлол, шаардлагагүй хувийн мэдээлэл бүү бичээрэй.</p>
     </div>
   </div>
 

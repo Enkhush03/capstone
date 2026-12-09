@@ -7,7 +7,7 @@
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles/tokens.css">
   <link rel="stylesheet" href="/styles/base.css">
   <link rel="stylesheet" href="/styles/layout.css">
@@ -18,17 +18,12 @@
   <div id="app" data-page="students">
     <div id="page-content">
       <header class="page-head">
-        <div>
-          <span class="page-kicker"><i data-lucide="users" class="icon"></i>Сурагчийн хяналт</span>
-          <h1 class="page-title">Сурагчид</h1>
-          <p class="page-subtitle">
-            Идэвхийн өөрчлөлт, эрсдэлийн түвшнээр шүүж, анхаарал шаардаж болзошгүй сурагчийг профайлаас нь харна.
-          </p>
-        </div>
-        <div class="page-actions">
-          <a class="btn btn-secondary" href="/pages/dashboard.html">
-            <i data-lucide="layout-dashboard" class="icon"></i>Самбар
-          </a>
+        <h1 class="page-title">Сурагчид</h1>
+        <div class="tabs risk-tabs" id="risk-tabs" role="group" aria-label="Эрсдэлээр шүүх">
+          <button class="tab" type="button" data-risk="">Бүгд</button>
+          <button class="tab" type="button" data-risk="high"><span class="dot high"></span>Өндөр</button>
+          <button class="tab" type="button" data-risk="moderate"><span class="dot moderate"></span>Дунд</button>
+          <button class="tab" type="button" data-risk="low"><span class="dot low"></span>Бага</button>
         </div>
       </header>
 
@@ -48,7 +43,7 @@
               <option value="">Бүх хичээл</option>
             </select>
           </div>
-          <div class="field">
+          <div class="field hidden">
             <label class="label" for="risk-filter">Эрсдэл</label>
             <select class="select" id="risk-filter">
               <option value="">Бүх түвшин</option>
@@ -75,7 +70,6 @@
 
       <div class="list-summary">
         <p class="list-summary-text" id="list-summary" aria-live="polite">Ачаалж байна…</p>
-        <span class="badge badge-neutral"><i data-lucide="info" class="icon"></i>28 хоногийн өгөгдөл</span>
       </div>
 
       <!-- Desktop table -->
@@ -98,13 +92,7 @@
         <nav class="pagination" id="pagination" aria-label="Хуудаслалт"></nav>
       </div>
 
-      <div class="callout callout-plain mt-6">
-        <i data-lucide="shield-check" class="icon"></i>
-        <span>
-          Сурагчийн нэр, код нь демо өгөгдлийн privacy-safe identifier.
-          Жинхэнэ сургуулийн орчинд зөвшөөрөл, хамгаалалтын бодлого заавал шаардана.
-        </span>
-      </div>
+      <p class="method-note mt-6">Нэр, код нь демо өгөгдлийн нууцлалтай танигч.</p>
     </div>
   </div>
 

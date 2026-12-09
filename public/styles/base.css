@@ -23,13 +23,13 @@ body {
 }
 
 h1, h2, h3, h4, p { margin: 0; }
-h1, h2, h3, h4 { line-height: 1.2; letter-spacing: -0.02em; color: var(--navy); }
-h1 { font-size: var(--text-3xl); font-weight: 700; }
-h2 { font-size: var(--text-xl); font-weight: 650; }
-h3 { font-size: var(--text-lg); font-weight: 650; }
-h4 { font-size: var(--text-md); font-weight: 650; }
+h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.15; letter-spacing: -0.02em; color: var(--ink); }
+h1 { font-size: var(--text-3xl); font-weight: 600; }
+h2 { font-size: var(--text-xl); font-weight: 600; }
+h3 { font-size: var(--text-lg); font-weight: 600; }
+h4 { font-size: var(--text-md); font-weight: 600; }
 
-a { color: var(--navy); text-decoration: none; }
+a { color: var(--accent-ink); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -38,10 +38,10 @@ img, svg { display: block; max-width: 100%; }
 ul, ol { margin: 0; padding-left: 1.2em; }
 li + li { margin-top: 4px; }
 
-::selection { background: var(--sage); color: var(--navy); }
+::selection { background: var(--accent-tint); color: var(--ink); }
 
 :focus-visible {
-  outline: 3px solid var(--navy);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -87,7 +87,7 @@ li + li { margin-top: 4px; }
 }
 .skeleton {
   border-radius: var(--radius-sm);
-  background: linear-gradient(90deg, #ECE8DC 20%, #F6F3EA 38%, #ECE8DC 56%);
+  background: linear-gradient(90deg, #E3E9ED 20%, #F1F4F6 38%, #E3E9ED 56%);
   background-size: 800px 100%;
   animation: shimmer 1.4s infinite linear;
   min-height: 16px;
@@ -112,7 +112,7 @@ li + li { margin-top: 4px; }
   animation: spin .8s linear infinite;
   flex: 0 0 auto;
 }
-.spinner.dark { border-color: rgba(20,45,78,.2); border-top-color: var(--navy); }
+.spinner.dark { border-color: rgba(14,27,38,.2); border-top-color: var(--ink); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

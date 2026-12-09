@@ -115,7 +115,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         datasets: [{
           label: "Дундаж |SHAP|",
           data: items.map((i) => Number(i.mean_abs_shap)),
-          backgroundColor: items.map((_, idx) => idx < 3 ? "#142D4E" : "rgba(120,149,168,.72)"),
+          backgroundColor: items.map((_, idx) => idx < 3 ? "#0E1B26" : "rgba(120,149,168,.72)"),
           borderRadius: 5,
           maxBarThickness: 17,
         }],
@@ -129,7 +129,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           tooltip: { callbacks: { label: (ctx) => ` Дундаж нөлөө: ${Number(ctx.raw).toFixed(4)}` } },
         },
         scales: {
-          x: { beginAtZero: true, grid: { color: "rgba(228,224,210,.6)" } },
+          x: { beginAtZero: true, grid: { color: "rgba(220,227,232,.6)" } },
           y: { grid: { display: false }, ticks: { font: { size: 10.5 } } },
         },
       },

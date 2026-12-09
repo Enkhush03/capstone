@@ -40,87 +40,109 @@ document.addEventListener("DOMContentLoaded", () => {
     const attendance = activeDays ? Math.round((activeDays / 28) * 100) : 0;
 
     content.innerHTML = `
-      <section class="profile-hero fade-up" aria-label="Сурагчийн товч мэдээлэл">
-        <div class="profile-identity">
+      <section class="pf-hero risk-${riskCat} fade-up" aria-label="Сурагчийн товч мэдээлэл">
+        <div class="pf-id">
           <span class="avatar lg">${ES.escapeHtml(ES.initials(s.full_name))}</span>
-          <div>
-            <h2 class="profile-name">${ES.escapeHtml(s.full_name)}</h2>
-            <div class="profile-sub">
-              <span>${ES.escapeHtml(s.student_code)}</span>
-              <span class="dot-sep"></span>
-              <span>${ES.escapeHtml(s.course_name)}</span>
-              <span class="dot-sep"></span>
-              <span>${ES.escapeHtml(s.enrollment_date || "Бүртгэлийн огноо байхгүй")}</span>
-            </div>
-            <div class="row" style="margin-top:10px">
-              ${ES.riskPill(riskCat, { withScore: true, score })}
-              <span class="badge badge-outline"><i data-lucide="clock" class="icon"></i>${ES.formatDate(risk.prediction_date)}</span>
-            </div>
+          <div class="pf-id-text">
+            <h1 class="pf-name">${ES.escapeHtml(s.full_name)}</h1>
+            <p class="pf-course">${ES.escapeHtml(s.course_name)}</p>
           </div>
         </div>
-        <div class="profile-actions">
-          <a class="btn btn-secondary btn-sm" href="/pages/insights.html?id=${encodeURIComponent(s.id)}">
-            <i data-lucide="brain-circuit" class="icon"></i>SHAP тайлбар
-          </a>
-          <a class="btn btn-secondary btn-sm" href="/pages/assistant.html?id=${encodeURIComponent(s.id)}">
-            <i data-lucide="sparkles" class="icon"></i>AI туслах
-          </a>
-          <button class="btn btn-primary btn-sm" type="button" id="open-iv">
-            <i data-lucide="hand-heart" class="icon"></i>Интервенц бүртгэх
+        <div class="pf-risk">
+          <span class="pf-risk-word">${ES.riskLabel(riskCat)} эрсдэл</span>
+          <span class="pf-risk-score" title="Загварын дохио, онош биш">${scoreText}</span>
+        </div>
+        <div class="pf-actions">
+          <button class="btn btn-primary btn-lg" type="button" id="open-iv">
+            <i data-lucide="hand-heart" class="icon"></i>Дэмжлэг бүртгэх
           </button>
+          <a class="btn btn-secondary btn-lg" href="/pages/assistant.html?id=${encodeURIComponent(s.id)}">
+            <i data-lucide="sparkles" class="icon"></i>Туслахаас асуух
+          </a>
         </div>
       </section>
 
-      <section class="card mt-4" aria-label="Гол үзүүлэлтүүд">
+      <section class="card pf-stats mt-4" aria-label="Гол үзүүлэлтүүд">
         <div class="mini-stats">
           <div class="mini-stat">
-            <p class="mini-stat-label">Эрсдэлийн оноо</p>
-            <p class="mini-stat-value">${scoreText}</p>
-            <p class="mini-stat-sub">Загварын дохио, онош биш</p>
-          </div>
-          <div class="mini-stat">
-            <p class="mini-stat-label">Нийт үйлдэл</p>
+            <p class="mini-stat-label">Үйлдэл</p>
             <p class="mini-stat-value">${ES.formatNumber(s.total_activity)}</p>
-            <p class="mini-stat-sub">28 хоногийн VLE үйлдэл</p>
+            
           </div>
           <div class="mini-stat">
-            <p class="mini-stat-label">Үнэлгээ илгээсэн</p>
+            <p class="mini-stat-label">Үнэлгээ</p>
             <p class="mini-stat-value">${assessment.completed || 0}<small> / ${assessment.total || 0}</small></p>
             <p class="mini-stat-sub">${assessment.missed || 0} хоцорсон</p>
           </div>
           <div class="mini-stat">
             <p class="mini-stat-label">Идэвхтэй өдөр</p>
             <p class="mini-stat-value">${activeDays}<small> / 28</small></p>
-            <p class="mini-stat-sub">Ирцийн proxy: ${attendance}%</p>
+            
           </div>
         </div>
       </section>
 
       <div class="grid grid-main profile-cols mt-6">
         <div class="stack">
-          <article class="card">
+          <article class="card card-explain">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Долоо хоногийн идэвх</h2>
-                <p class="card-sub">Үйлдлийн тоо ба идэвхтэй өдрийн тоо</p>
+                <h2 class="card-title">Яагаад анхаарах вэ?</h2>
               </div>
-              <span class="badge badge-neutral">1–4 долоо хоног</span>
             </div>
-            <div class="chart-box" id="student-weekly-chart"></div>
-            <p class="method-note mt-4">
-              <strong>Чиглэл:</strong> ${s.trend === "down" ? "сүүлийн долоо хоногт идэвх буурсан." : s.trend === "up" ? "сүүлийн долоо хоногт идэвх өссөн." : "идэвх харьцангуй тогтвортой."}
-              Энэ нь шалтгааныг биш, зөвхөн өөрчлөлтийг харуулна.
-            </p>
+            <div class="feature-preview" id="feature-preview"></div>
+            <a class="btn btn-secondary btn-sm btn-block mt-4" href="/pages/insights.html?id=${encodeURIComponent(s.id)}">
+              <i data-lucide="scan-search" class="icon"></i>Дэлгэрэнгүй
+            </a>
+            <p class="method-note mt-4">Статистик холбоо, шалтгаан эсвэл онош биш.</p>
           </article>
 
           <article class="card">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Үнэлгээний явц</h2>
-                <p class="card-sub">Эхний 28 хоногт дуусах үнэлгээ</p>
+                <h2 class="card-title">Дэмжлэгийн түүх</h2>
               </div>
-              <span class="badge badge-outline">${assessment.completion_rate || 0}% биелэлт</span>
             </div>
+            <div class="intervention-mini" id="intervention-list"></div>
+            <button class="btn btn-secondary btn-sm btn-block mt-4" type="button" id="open-iv-2">
+              <i data-lucide="plus" class="icon"></i>Шинэ дэмжлэг
+            </button>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Багшийн тэмдэглэл</h2>
+              </div>
+              
+            </div>
+            <div class="note-list" id="notes-list"></div>
+            <form class="note-form" id="note-form">
+              <label class="sr-only" for="note-input">Тэмдэглэл</label>
+              <textarea class="textarea" id="note-input" maxlength="4000" minlength="2"
+                        placeholder="Ажиглалт, ярилцлагын дүгнэлт, дараагийн алхмаа бичнэ үү…" required></textarea>
+              <div class="row-between">
+                <p class="hint">Хувийн мэдээлэл, онош, эмнэлгийн мэдээлэл бүү бичээрэй.</p>
+                <button class="btn btn-sm btn-primary" type="submit"><i data-lucide="plus" class="icon"></i>Нэмэх</button>
+              </div>
+            </form>
+          </article>
+        </div>
+
+        <div class="stack">
+          <article class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Долоо хоногийн идэвх</h2>
+              </div>
+              
+            </div>
+            <div class="chart-box" id="student-weekly-chart"></div>
+            <p class="pf-trend" id="pf-trend"></p>
+          </article>
+
+          <details class="card fold">
+            <summary class="fold-sum"><span>Үнэлгээний явц</span><span class="badge badge-outline">${assessment.completion_rate || 0}% биелэлт</span></summary>
             <div class="table-wrap">
               <table class="table">
                 <thead><tr><th>Долоо хоног</th><th class="num">Илгээсэн</th><th class="num">Хоцорсон</th><th>Биелэлт</th><th>Идэвхтэй өдөр</th></tr></thead>
@@ -141,71 +163,16 @@ document.addEventListener("DOMContentLoaded", () => {
               </table>
             </div>
             <p class="method-note mt-4">${ES.escapeHtml(s.attendance_note)}</p>
-          </article>
-
-          <article class="card">
-            <div class="card-head">
-              <div>
-                <h2 class="card-title">Багшийн тэмдэглэл</h2>
-                <p class="card-sub">Зөвхөн танд харагдах ажиглалт</p>
-              </div>
-              <span class="badge badge-outline">${(s.notes || []).length} тэмдэглэл</span>
-            </div>
-            <div class="note-list" id="notes-list"></div>
-            <form class="note-form" id="note-form">
-              <label class="sr-only" for="note-input">Тэмдэглэл</label>
-              <textarea class="textarea" id="note-input" maxlength="4000" minlength="2"
-                        placeholder="Ажиглалт, ярилцлагын дүгнэлт, дараагийн алхмаа бичнэ үү…" required></textarea>
-              <div class="row-between">
-                <p class="hint">Хувийн мэдээлэл, онош, эмнэлгийн мэдээлэл бүү бичээрэй.</p>
-                <button class="btn btn-sm btn-primary" type="submit"><i data-lucide="plus" class="icon"></i>Нэмэх</button>
-              </div>
-            </form>
-          </article>
-        </div>
-
-        <div class="stack">
-          <article class="card card-explain">
-            <div class="card-head">
-              <div>
-                <h2 class="card-title">Эрсдэлийн тайлбар</h2>
-                <p class="card-sub">Загварын хамгийн чухал шинжүүд</p>
-              </div>
-            </div>
-            <div class="feature-preview" id="feature-preview"></div>
-            <a class="btn btn-secondary btn-sm btn-block mt-4" href="/pages/insights.html?id=${encodeURIComponent(s.id)}">
-              <i data-lucide="scan-search" class="icon"></i>Бүрэн SHAP тайлбар
-            </a>
-            <div class="callout callout-plain mt-4">
-              <i data-lucide="info" class="icon"></i>
-              <span>Эдгээр шинж нь статистик холбоо. Шалтгаан эсвэл онош биш.</span>
-            </div>
-          </article>
-
-          <article class="card">
-            <div class="card-head">
-              <div>
-                <h2 class="card-title">Интервенцийн түүх</h2>
-                <p class="card-sub">Өмнөх болон одоогийн дэмжлэг</p>
-              </div>
-            </div>
-            <div class="intervention-mini" id="intervention-list"></div>
-            <button class="btn btn-secondary btn-sm btn-block mt-4" type="button" id="open-iv-2">
-              <i data-lucide="plus" class="icon"></i>Шинэ интервенц
-            </button>
-          </article>
-
-          <article class="card card-cream">
-            <div class="card-head">
-              <h2 class="card-title">Мэдээллийн хязгаар</h2>
-            </div>
+          </details>
+          <details class="card fold">
+            <summary class="fold-sum"><span>Мэдээллийн хязгаар</span></summary>
             <ul class="text-sm soft" style="line-height:1.6;padding-left:18px">
               <li>OULAD-д жинхэнэ ирц, гэр бүл, эрүүл мэндийн мэдээлэл байхгүй.</li>
               <li>Ирц гэсэн үзүүлэлт нь идэвхтэй өдрийн proxy юм.</li>
               <li>Загвар 2020 оноос өмнөх нээлттэй их сургуулийн өгөгдлөөр суралцсан.</li>
               <li>Оноо нь Монголын сургуулийн сурагчийн бодит эрсдэлийг батлахгүй.</li>
             </ul>
-          </article>
+          </details>
         </div>
       </div>`;
 
@@ -213,6 +180,12 @@ document.addEventListener("DOMContentLoaded", () => {
     renderInterventions(s.interventions || []);
     renderFeatures(s.contributing_features || []);
     renderChart(s.weekly_activity || []);
+    const trendEl = document.getElementById("pf-trend");
+    if (trendEl) {
+      trendEl.textContent = s.trend === "down" ? "Сүүлийн долоо хоногт идэвх буурсан."
+        : s.trend === "up" ? "Сүүлийн долоо хоногт идэвх өссөн." : "Идэвх харьцангуй тогтвортой.";
+      if (Number(s.total_activity) === 0) trendEl.textContent = "Эхний 28 хоногт огт идэвхгүй байсан.";
+    }
     bindEvents(s);
 
     if (window.lucide) window.lucide.createIcons({ nodes: [content] });
@@ -227,18 +200,18 @@ document.addEventListener("DOMContentLoaded", () => {
     weeklyChart = ES.destroyChart(weeklyChart);
     weeklyChart = ES.mountChart(wrap, {
       data: {
-        labels: weekly.map((w) => `${w.week_number}-р долоо хоног`),
+        labels: weekly.map((w) => `${w.week_number}-р 7 хоног`),
         datasets: [
           {
             type: "bar", label: "Үйлдлийн тоо",
             data: weekly.map((w) => w.activity_count),
-            backgroundColor: "rgba(168,201,181,.8)", borderRadius: 7,
+            backgroundColor: "#BFE3DE", borderRadius: 7,
             maxBarThickness: 44, borderSkipped: false, yAxisID: "y",
           },
           {
             type: "line", label: "Идэвхтэй өдөр",
             data: weekly.map((w) => w.login_count),
-            borderColor: "#142D4E", backgroundColor: "#142D4E",
+            borderColor: "#0E1B26", backgroundColor: "#0E1B26",
             tension: .35, pointRadius: 3, borderWidth: 2, yAxisID: "y1",
           },
         ],
@@ -249,7 +222,7 @@ document.addEventListener("DOMContentLoaded", () => {
         plugins: { legend: { position: "bottom" } },
         scales: {
           x: { grid: { display: false } },
-          y: { beginAtZero: true, grid: { color: "rgba(228,224,210,.6)" } },
+          y: { beginAtZero: true, grid: { color: "rgba(220,227,232,.6)" } },
           y1: { beginAtZero: true, position: "right", grid: { drawOnChartArea: false }, ticks: { stepSize: 1 } },
         },
       },

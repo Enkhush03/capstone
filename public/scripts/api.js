@@ -262,8 +262,8 @@ const ES = (() => {
     if (!window.Chart) return;
     Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
     Chart.defaults.font.size = 11;
-    Chart.defaults.color = "#71808E";
-    Chart.defaults.borderColor = "#E4E0D2";
+    Chart.defaults.color = "#586573";
+    Chart.defaults.borderColor = "#DCE3E8";
     Chart.defaults.plugins.legend.labels.usePointStyle = true;
     Chart.defaults.plugins.legend.labels.boxWidth = 7;
     Chart.defaults.plugins.legend.labels.boxHeight = 7;

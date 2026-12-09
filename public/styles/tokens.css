@@ -1,48 +1,59 @@
 /* ============================================================
    EarlySense — Design tokens
-   Бүх өнгө, зай, радиус, сүүдэр нэг дор. Компонентууд эдгээрийг
-   CSS variable-аар ашигласнаар дизайн бүхэлдээ нэг хэв маягтай байна.
+   Нэг системийн өнгө, зай, радиус, фонт. Компонентууд эдгээрийг
+   CSS variable-аар ашиглана. (Хуучин нэрсийг --navy, --sage гэх мэтээр
+   хадгалсан — утгууд нь шинэ "хөх бэхний + тийл" палитр руу заана.)
    ============================================================ */
 
 :root {
-  /* Brand colors */
-  --navy: #142D4E;
-  --navy-700: #1B3A63;
-  --navy-600: #24476F;
-  --navy-100: #E7ECF3;
-  --sage: #A8C9B5;
-  --sage-dark: #6E9B7F;
-  --sage-light: #E4EFE8;
-  --cream: #F7F5ED;
-  --cream-dark: #EFEBDD;
-  --muted-blue: #7895A8;
-  --muted-blue-light: #EAF0F4;
-  --white: #FFFFFF;
-  --ink: #1B2733;
-  --ink-soft: #4B5B6B;
-  --ink-muted: #5A6876;
+  /* Ink — үндсэн текст, үндсэн товч */
+  --navy: #0E1B26;
+  --navy-700: #1D2E3D;
+  --navy-600: #2B4054;
+  --navy-100: #E4EAEF;
+  --ink: #0E1B26;
+  --ink-soft: #3F4E5B;
+  --ink-muted: #586573;
 
-  /* Risk colors — текст шошготой хамт хэрэглэнэ, зөвхөн өнгөөр ялгахгүй */
-  --risk-low: #6E9B7F;
-  --risk-low-bg: #E7F1EA;
-  --risk-moderate: #B9802F;
-  --risk-moderate-bg: #FBF0DC;
-  --risk-high: #B24C4C;
-  --risk-high-bg: #F9E5E5;
+  /* Accent — тийл (teal). Идэвхтэй төлөв, холбоос, "сайн" чиглэл */
+  --sage: #5CC5B8;
+  --sage-dark: #0B7A75;
+  --sage-light: #DCF1EE;
+  --accent: #0B7A75;
+  --accent-ink: #065651;
+  --accent-tint: #DCF1EE;
+
+  /* Ground */
+  --cream: #F1F4F6;
+  --cream-dark: #E6EBEF;
+  --muted-blue: #6B8294;
+  --muted-blue-light: #E8EEF2;
+  --white: #FFFFFF;
+
+  /* Risk — үргэлж үгтэй хамт, зөвхөн өнгөөр ялгахгүй */
+  --risk-low: #2A8A5E;
+  --risk-low-bg: #E1F3EA;
+  --risk-low-ink: #1B6644;
+  --risk-moderate: #D18A0F;
+  --risk-moderate-bg: #FFF0CC;
+  --risk-moderate-ink: #7A4F00;
+  --risk-high: #D4381F;
+  --risk-high-bg: #FDE4DE;
+  --risk-high-ink: #9C1F10;
 
   /* Borders and shadows */
-  --border: #E4E0D2;
-  --border-strong: #D5D0C0;
-  --shadow-sm: 0 1px 2px rgba(20, 45, 78, .06);
-  --shadow-md: 0 8px 24px rgba(20, 45, 78, .07);
-  --shadow-lg: 0 20px 48px rgba(20, 45, 78, .12);
+  --border: #DCE3E8;
+  --border-strong: #C5CFD6;
+  --shadow-sm: 0 1px 1px rgba(14, 27, 38, .04);
+  --shadow-md: 0 6px 20px rgba(14, 27, 38, .07);
+  --shadow-lg: 0 20px 48px rgba(14, 27, 38, .16);
 
   /* Radius */
   --radius-xs: 8px;
   --radius-sm: 10px;
   --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
+  --radius-lg: 18px;
+  --radius-xl: 26px;
   --radius-pill: 999px;
 
   /* Spacing scale (4px base) */
@@ -57,8 +68,9 @@
   --space-12: 48px;
   --space-16: 64px;
 
-  /* Typography */
-  --font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Typography — хоёулаа Монгол Ө/Ү-г бүрэн дэмждэг */
+  --font-display: "Geologica", "Onest", ui-sans-serif, system-ui, sans-serif;
+  --font-ui: "Onest", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --text-xs: 12px;
   --text-sm: 13px;
   --text-base: 15px;
@@ -70,10 +82,10 @@
   --text-4xl: 44px;
 
   /* Layout */
-  --sidebar-width: 264px;
-  --topbar-height: 72px;
-  --content-max: 1280px;
-  --focus-ring: 0 0 0 3px rgba(20, 45, 78, .18), 0 0 0 5px rgba(168, 201, 181, .55);
+  --topbar-height: 64px;
+  --bottombar-height: 64px;
+  --content-max: 1200px;
+  --focus-ring: 0 0 0 3px rgba(11, 122, 117, .28);
 
   /* Motion */
   --ease: cubic-bezier(.22, .61, .36, 1);
