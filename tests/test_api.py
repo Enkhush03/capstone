@@ -154,7 +154,14 @@ def test_predict_is_repeatable_and_keeps_signed_trends(client, auth_headers):
     Ижил сурагчийг дахин таамаглахад ижил score гарах ёстой.
     Долоо хоногийн сөрөг зөрүү (trend) хадгалагдах ёстой — 0 болж хайчлагдахгүй.
     """
-    student_id = "oulad-fff-2013b-160193"
+    import json
+    from config import settings
+
+    demo = json.loads((settings.data_processed_dir / "demo_students.json").read_text(encoding="utf-8"))
+    student_id = next(
+        s["id"] for s in demo
+        if s["features"]["click_trend_w3_w4"] < 0 and s["features"]["week34_vs_week12"] < 0
+    )
     payload = {"student_id": student_id}
 
     first = client.post("/api/predict", headers=auth_headers, json=payload)

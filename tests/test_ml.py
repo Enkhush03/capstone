@@ -137,7 +137,11 @@ def test_known_student_score_matches_training_snapshot():
         pytest.skip("demo_students.json байхгүй — эхлээд ml.train_model ажиллуулна")
 
     demo = json.loads(path.read_text(encoding="utf-8"))
-    student = next(s for s in demo if s["id"] == "oulad-fff-2013b-160193")
+    # Сөрөг trend-тэй сурагч: хайчлалтын алдааг (signed feature) барих зорилготой.
+    student = next(
+        s for s in demo
+        if s["features"]["click_trend_w3_w4"] < 0 and s["features"]["week34_vs_week12"] < 0
+    )
     prediction_service.load()
     result = prediction_service.predict(student["features"], with_explanation=False)
 
@@ -150,3 +154,36 @@ def test_global_shap_metadata_present(metadata):
     assert metadata["global_shap_top"], "Global SHAP жагсаалт байх ёстой"
     first = metadata["global_shap_top"][0]
     assert "feature" in first and "mean_abs_shap" in first
+
+
+def test_split_is_grouped_by_student(metadata):
+    """Нэг сурагч train болон test хоёуланд орох ёсгүй (leakage)."""
+    split = metadata["split"]
+    assert split["grouped_by"] == "id_student"
+    assert split["students_in_both_train_and_test"] == 0
+
+
+def test_split_dataset_has_no_student_overlap():
+    import pandas as pd
+    from ml.data_preprocessing import split_dataset
+    from ml.feature_engineering import FEATURE_COLUMNS
+
+    rng = range(400)
+    frame = pd.DataFrame({c: [float(i % 7) for i in rng] for c in FEATURE_COLUMNS})
+    frame["id_student"] = [i // 2 for i in rng]  # хоёр мөр тутамд нэг сурагч
+    frame["target"] = [(i // 2) % 2 for i in rng]
+    X_train, X_test, _, _ = split_dataset(frame)
+    train_ids = set(frame.loc[X_train.index, "id_student"])
+    test_ids = set(frame.loc[X_test.index, "id_student"])
+    assert train_ids.isdisjoint(test_ids)
+    assert len(X_test) > 0
+
+
+def test_baseline_and_temporal_validation_reported(metadata):
+    lr = metadata["models"]["logistic_regression"]
+    assert lr["baseline"] is True
+    assert metadata["selected_model"] != "logistic_regression"
+    tv = metadata["temporal_validation"]
+    assert tv["available"] is True
+    assert tv["train_period"].startswith("2013") and tv["test_period"].startswith("2014")
+    assert 0.5 < tv["models"][metadata["selected_model"]]["roc_auc"] < 1.0

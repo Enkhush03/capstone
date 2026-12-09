@@ -4,7 +4,10 @@ EarlySense — ML сургалт ба үнэлгээ.
 Гүйцэтгэл:
 1. OULAD-аас 28 хоногийн feature бүтээнэ.
 2. Random Forest болон XGBoost загварыг сургана.
-3. stratifed 80/20 хуваалт + 3-fold CV ашиглана.
+3. Сурагчаар (id_student) бүлэглэсэн + stratified 80/20 хуваалт, бүлэглэсэн 3-fold CV ашиглана.
+   Нэг сурагч train болон test хоёуланд орохгүй (leakage-ээс сэргийлнэ).
+3b. Logistic Regression baseline-тай харьцуулж, мөн хугацааны шалгалт
+   (2013 онд сургаад 2014 онд шалгах) хийнэ.
 4. Accuracy, Precision, Recall, F1, ROC-AUC, PR-AUC, Confusion Matrix-ийг тооцно.
 5. Хамгийн сайн загварыг joblib болгож хадгална.
 6. SHAP утгуудыг тооцож, тайлан болон демо өгөгдөл үүсгэнэ.
@@ -36,7 +39,11 @@ from sklearn.metrics import (
     roc_curve,
     precision_recall_curve,
 )
-from sklearn.model_selection import StratifiedKFold, cross_val_predict, cross_val_score
+from sklearn.linear_model import LogisticRegression
+from sklearn.model_selection import StratifiedGroupKFold, cross_val_predict, cross_val_score
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
 
 from config import settings
@@ -44,6 +51,8 @@ from ml.data_preprocessing import prepare_dataset, split_dataset
 from ml.feature_engineering import FEATURE_COLUMNS, FEATURE_LABELS_MN, KEY, load_raw
 
 RANDOM_STATE = 42
+# Baseline загварууд: харьцуулалтад орно, гэхдээ deploy хийх загвар болж сонгогдохгүй.
+BASELINES = {"logistic_regression"}
 REPORT_DIR = settings.reports_dir / "ml_evaluation"
 
 
@@ -79,8 +88,15 @@ def _best_threshold(y_true: pd.Series, proba: np.ndarray) -> float:
 
 
 def _build_models(scale_pos_weight: float) -> dict:
-    """Хоёр өөр алгоритмын загварыг буцаана."""
+    """Хоёр үндсэн загвар + нэг энгийн baseline (Logistic Regression)."""
     return {
+        # Baseline: стандартчилсан шугаман загвар. Нарийн загвар үнэхээр
+        # илүү юу гэдгийг харуулах хамгийн энгийн шалгуур.
+        "logistic_regression": make_pipeline(
+            SimpleImputer(strategy="median"),  # зарим feature-д хоосон утга байдаг
+            StandardScaler(),
+            LogisticRegression(max_iter=2000, class_weight="balanced", random_state=RANDOM_STATE),
+        ),
         "random_forest": RandomForestClassifier(
             n_estimators=400,
             min_samples_leaf=4,
@@ -105,17 +121,61 @@ def _build_models(scale_pos_weight: float) -> dict:
     }
 
 
+def _temporal_validation(frame: pd.DataFrame, threshold: float) -> dict:
+    """
+    Хугацааны шалгалт: хамгийн эртний жилийн семестрүүдээр сургаад, хамгийн
+    сүүлийн жилийн семестрүүд дээр шалгана (жишээ нь 2013 → 2014).
+
+    Санамсаргүй хуваалт нь «ирээдүйн» өгөгдлөөс суралцсан гэсэн дүр өгч
+    болно. Энэ шалгалт нь шинэ жилийн сурагчид дээр загвар хэр ажилладгийг
+    бодитоор харуулна. Босгыг дахин сонгохгүй: үндсэн шалгалтын босгыг
+    ашиглана. Мөн 2013-д байсан сурагчийг 2014-ийн тестээс хасна.
+    """
+    years = sorted(frame["code_presentation"].str[:4].unique())
+    if len(years) < 2:
+        return {"available": False, "reason": "Хугацааны шалгалтад хоёр өөр жил хэрэгтэй."}
+    train_year, test_year = years[0], years[-1]
+    year = frame["code_presentation"].str[:4]
+    train_mask = year == train_year
+    train_students = set(frame.loc[train_mask, "id_student"])
+    test_all = year == test_year
+    test_mask = test_all & ~frame["id_student"].isin(train_students)
+
+    X_tr, y_tr = frame.loc[train_mask, FEATURE_COLUMNS].astype(float), frame.loc[train_mask, "target"].astype(int)
+    X_te, y_te = frame.loc[test_mask, FEATURE_COLUMNS].astype(float), frame.loc[test_mask, "target"].astype(int)
+    spw = float((y_tr == 0).sum() / max((y_tr == 1).sum(), 1))
+
+    out_models = {}
+    for name, model in _build_models(spw).items():
+        model.fit(X_tr, y_tr)
+        proba = model.predict_proba(X_te)[:, 1]
+        m = _metrics(y_te, proba, threshold)
+        out_models[name] = {k: m[k] for k in ("roc_auc", "pr_auc", "accuracy", "precision", "recall", "f1")}
+    return {
+        "available": True,
+        "train_period": f"{train_year} (" + ", ".join(sorted(frame.loc[train_mask, "code_presentation"].unique())) + ")",
+        "test_period": f"{test_year} (" + ", ".join(sorted(frame.loc[test_mask, "code_presentation"].unique())) + ")",
+        "train_rows": int(train_mask.sum()),
+        "test_rows": int(test_mask.sum()),
+        "test_rows_before_student_exclusion": int(test_all.sum()),
+        "excluded_returning_students_rows": int(test_all.sum() - test_mask.sum()),
+        "threshold": threshold,
+        "test_positive_rate": round(float(y_te.mean()), 4),
+        "models": out_models,
+    }
+
+
 def _plot_comparison(results: dict) -> None:
     """Хоёр загварын метрикийг харьцуулсан баганан диаграм."""
     metrics = ["accuracy", "precision", "recall", "f1", "roc_auc"]
     labels = ["Accuracy", "Precision", "Recall", "F1", "ROC-AUC"]
     x = np.arange(len(metrics))
-    width = 0.36
-    fig, ax = plt.subplots(figsize=(9, 4.8))
+    width = 0.8 / len(results)
+    fig, ax = plt.subplots(figsize=(10, 4.8))
     for i, (name, res) in enumerate(results.items()):
         values = [res["holdout"]["selected_threshold"][m] for m in metrics]
-        bars = ax.bar(x + (i - 0.5) * width, values, width, label=name)
-        ax.bar_label(bars, fmt="%.3f", padding=2, fontsize=8)
+        bars = ax.bar(x + (i - (len(results) - 1) / 2) * width, values, width, label=name)
+        ax.bar_label(bars, fmt="%.3f", padding=2, fontsize=7)
     ax.set_xticks(x, labels)
     ax.set_ylim(0, 1.08)
     ax.set_ylabel("Score")
@@ -149,7 +209,7 @@ def _plot_curves(results: dict, y_test: pd.Series, probas: dict) -> None:
 
 def _plot_confusion(results: dict) -> None:
     """Хоёр загварын confusion matrix-ийг зэрэгцүүлнэ."""
-    fig, axes = plt.subplots(1, 2, figsize=(9, 4))
+    fig, axes = plt.subplots(1, len(results), figsize=(4.6 * len(results), 4))
     for ax, (name, res) in zip(axes, results.items()):
         cm = np.array([
             [res["holdout"]["selected_threshold"]["confusion_matrix"]["tn"],
@@ -396,18 +456,23 @@ def train() -> dict:
     X_train, X_test, y_train, y_test = split_dataset(frame)
     scale_pos_weight = float((y_train == 0).sum() / max((y_train == 1).sum(), 1))
     models = _build_models(scale_pos_weight)
-    cv = StratifiedKFold(n_splits=3, shuffle=True, random_state=RANDOM_STATE)
+    # Сурагчаар бүлэглэсэн CV: нэг сурагчийн мөрүүд fold хооронд хуваагдахгүй.
+    groups_train = frame.loc[X_train.index, "id_student"]
+    cv = StratifiedGroupKFold(n_splits=3, shuffle=True, random_state=RANDOM_STATE)
+    n_overlap = len(set(groups_train) & set(frame.loc[X_test.index, "id_student"]))
+    print(f"      train/test дундах сурагч: {n_overlap} (0 байх ёстой)")
 
     results: dict = {}
     probas: dict = {}
     fitted: dict = {}
-    print("[2/6] Хоёр загварыг сургаж, 3-fold CV хийж байна...")
+    print("[2/6] Загваруудыг сургаж, сурагчаар бүлэглэсэн 3-fold CV хийж байна...")
     for name, model in models.items():
-        cv_scores = cross_val_score(model, X_train, y_train, cv=cv, scoring="roc_auc", n_jobs=-1)
+        cv_scores = cross_val_score(model, X_train, y_train, cv=cv, groups=groups_train, scoring="roc_auc", n_jobs=-1)
         model.fit(X_train, y_train)
         proba = model.predict_proba(X_test)[:, 1]
         fitted[name], probas[name] = model, proba
         results[name] = {
+            "baseline": name in BASELINES,
             "cv_roc_auc_mean": round(float(cv_scores.mean()), 4),
             "cv_roc_auc_std": round(float(cv_scores.std()), 4),
             "holdout": {
@@ -418,20 +483,28 @@ def train() -> dict:
         print(f"      {name}: CV ROC-AUC={cv_scores.mean():.4f}")
 
     # Загвар сонголт: CV ROC-AUC. Тэнцвэртэй үед recall-ийг илүүд үзнэ.
-    best_name = max(results, key=lambda n: (results[n]["cv_roc_auc_mean"], results[n]["holdout"]["at_0_5"]["recall"]))
+    candidates = [n for n in results if n not in BASELINES]
+    best_name = max(candidates, key=lambda n: (results[n]["cv_roc_auc_mean"], results[n]["holdout"]["at_0_5"]["recall"]))
     best_model = fitted[best_name]
 
     print("[3/6] Босго болон holdout үнэлгээ...")
     # Босгыг зөвхөн train дээрх out-of-fold таамагаар сонгоно (test-ийг харахгүй).
-    oof = cross_val_predict(best_model, X_train, y_train, cv=cv, method="predict_proba", n_jobs=-1)[:, 1]
+    oof = cross_val_predict(best_model, X_train, y_train, cv=cv, groups=groups_train, method="predict_proba", n_jobs=-1)[:, 1]
     threshold = _best_threshold(y_train, oof)
     for name in results:
         results[name]["holdout"]["selected_threshold"] = _metrics(y_test, probas[name], threshold)
     results[best_name]["selected"] = True
     results[best_name]["selection_reason"] = (
-        "CV ROC-AUC хамгийн өндөр; F1-ийг хамгийн их болгох босгыг train-ийн "
+        "Baseline-ээс (Logistic Regression) тусад нь, үндсэн загваруудаас CV ROC-AUC "
+        "хамгийн өндрийг сонгосон (сурагчаар бүлэглэсэн CV). F1-ийг хамгийн их болгох босгыг train-ийн "
         "out-of-fold таамагаар сонгосон. Test өгөгдөл босго сонгоход ашиглагдаагүй."
     )
+
+    print("      Хугацааны шалгалт (эртний жилээр сургаад сүүлийн жилээр шалгана)...")
+    temporal = _temporal_validation(frame, threshold)
+    if temporal.get("available"):
+        print("      " + temporal["train_period"], "->", temporal["test_period"],
+              "| XGB AUC:", temporal["models"]["xgboost"]["roc_auc"])
 
     print("[4/6] SHAP тайлбар тооцож байна...")
     # SHAP-д зориулж тестийн 400 мөрийг тогтвортой сонгоно.
@@ -454,7 +527,17 @@ def train() -> dict:
         "window_days": settings.prediction_window_days,
         "target_definition": "final_result ∈ {Fail, Withdrawn} → 1; Pass, Distinction → 0",
         "exclusion": "28 хоногийн дотор бүртгэлээс гарсан сурагчдыг сургалт/тестээс хассан",
-        "split": {"train_rows": int(len(X_train)), "test_rows": int(len(X_test)), "test_size": 0.2, "stratified": True, "random_state": RANDOM_STATE},
+        "split": {
+            "train_rows": int(len(X_train)), "test_rows": int(len(X_test)), "test_size": 0.2,
+            "stratified": True, "grouped_by": "id_student",
+            "method": "StratifiedGroupKFold(5), нэг fold-ыг test болгосон",
+            "students_in_both_train_and_test": n_overlap,
+            "train_students": int(groups_train.nunique()),
+            "test_students": int(frame.loc[X_test.index, "id_student"].nunique()),
+            "cv": "StratifiedGroupKFold(3) by id_student",
+            "random_state": RANDOM_STATE,
+        },
+        "temporal_validation": temporal,
         "features": FEATURE_COLUMNS,
         "feature_labels_mn": FEATURE_LABELS_MN,
         "models": results,
@@ -508,6 +591,7 @@ def train() -> dict:
     )
 
     _write_markdown_report(metadata, results, best_name)
+    _write_slide_numbers(metadata, results, best_name)
     print("Дууслаа. Загвар:", settings.model_path)
     print("Тайлан:", REPORT_DIR / "evaluation.md")
     return metadata
@@ -533,10 +617,49 @@ def _write_markdown_report(metadata: dict, results: dict, best_name: str) -> Non
     for name, res in results.items():
         m = res["holdout"]["selected_threshold"]
         lines.append(
-            f"| {name} | {res['cv_roc_auc_mean']:.4f} | {m['accuracy']:.4f} | "
+            f"| {name}{' (baseline)' if res.get('baseline') else ''} | {res['cv_roc_auc_mean']:.4f} | {m['accuracy']:.4f} | "
             f"{m['precision']:.4f} | {m['recall']:.4f} | {m['f1']:.4f} | "
             f"{m['roc_auc']:.4f} | {m['pr_auc']:.4f} |"
         )
+    sp = metadata["split"]
+    gain = results[best_name]["holdout"]["selected_threshold"]["roc_auc"] - results["logistic_regression"]["holdout"]["selected_threshold"]["roc_auc"]
+    lines += [
+        "",
+        "## Хуваалт: сурагчаар бүлэглэсэн",
+        "",
+        f"- Арга: {sp['method']}; CV: {sp['cv']}.",
+        f"- Train: {sp['train_rows']:,} мөр ({sp['train_students']:,} сурагч), "
+        f"test: {sp['test_rows']:,} мөр ({sp['test_students']:,} сурагч).",
+        f"- Train болон test хоёуланд орсон сурагч: **{sp['students_in_both_train_and_test']}** "
+        "(нэг сурагч зөвхөн нэг талд орсон тул leakage байхгүй).",
+        "",
+        "## Baseline: Logistic Regression",
+        "",
+        f"- Стандартчилсан Logistic Regression holdout ROC-AUC "
+        f"**{results['logistic_regression']['holdout']['selected_threshold']['roc_auc']:.4f}**, "
+        f"сонгосон {best_name} **{results[best_name]['holdout']['selected_threshold']['roc_auc']:.4f}** "
+        f"(зөрүү **{gain:+.4f}**).",
+        ("- Зөрүү бага: энгийн шугаман загвар аль хэдийн хүчтэй тул нарийн загварын давуу тал "
+         "хязгаарлагдмал. XGBoost-ийг сонгосон гол шалтгаан нь recall/F1 болон SHAP тайлбар."
+         if gain < 0.03 else "- Нарийн загвар baseline-ээс тодорхой илүү."),
+    ]
+    tv = metadata.get("temporal_validation", {})
+    if tv.get("available"):
+        lines += [
+            "",
+            "## Хугацааны шалгалт",
+            "",
+            f"- Сургалт: {tv['train_period']} ({tv['train_rows']:,} мөр) → шалгалт: {tv['test_period']} "
+            f"({tv['test_rows']:,} мөр, өмнөх жилд байсан сурагчийн {tv['excluded_returning_students_rows']:,} мөрийг хассан).",
+            f"- Босго өөрчлөгдөөгүй: `{tv['threshold']}`.",
+            "",
+            "| Загвар | ROC-AUC | PR-AUC | Precision | Recall | F1 |",
+            "|---|---:|---:|---:|---:|---:|",
+        ]
+        for name, m in tv["models"].items():
+            lines.append(f"| {name} | {m['roc_auc']:.4f} | {m['pr_auc']:.4f} | {m['precision']:.4f} | {m['recall']:.4f} | {m['f1']:.4f} |")
+        drop = results[best_name]["holdout"]["selected_threshold"]["roc_auc"] - tv["models"][best_name]["roc_auc"]
+        lines += ["", f"- {best_name}-ийн ROC-AUC шинэ жилд үндсэн holdout-оос **{drop:.4f}**-аар буурсан. Энэ бол бодит орчинд хүлээх тоонд илүү ойр."]
     lines += [
         "",
         "## Сонголтын үндэслэл",
@@ -572,6 +695,45 @@ def _write_markdown_report(metadata: dict, results: dict, best_name: str) -> Non
         "- `shap_summary.png`",
     ]
     (REPORT_DIR / "evaluation.md").write_text("\n".join(lines), encoding="utf-8")
+
+
+def _write_slide_numbers(metadata: dict, results: dict, best_name: str) -> None:
+    """Слайдад шууд хуулах товч тоонууд (`slide_numbers.md`)."""
+    sel = results[best_name]["holdout"]["selected_threshold"]
+    lr = results["logistic_regression"]["holdout"]["selected_threshold"]
+    sp = metadata["split"]
+    tv = metadata.get("temporal_validation", {})
+    cm = sel["confusion_matrix"]
+    fp_rate = cm["fp"] / max(cm["fp"] + cm["tn"], 1)
+    lines = [
+        "# Слайдад оруулах тоонууд",
+        "",
+        "Эх сурвалж: `python -m ml.train_model` (энэ файл автоматаар үүснэ).",
+        "",
+        "| Шалгуур | Утга |",
+        "|---|---|",
+        f"| Өгөгдөл | OULAD, {metadata['dataset']['rows']:,} мөр, эерэг хувь {metadata['dataset']['target_positive_rate']} |",
+        f"| Хуваалт | Сурагчаар бүлэглэсэн 80/20 (дундах сурагч {sp['students_in_both_train_and_test']}) |",
+        f"| Сонгосон загвар | {metadata['selected_model_name']}, босго {metadata['threshold']} |",
+        f"| CV ROC-AUC (бүлэглэсэн) | {results[best_name]['cv_roc_auc_mean']:.4f} ± {results[best_name]['cv_roc_auc_std']:.4f} |",
+        f"| Holdout ROC-AUC | {sel['roc_auc']:.4f} |",
+        f"| Holdout Recall / Precision / F1 | {sel['recall']:.4f} / {sel['precision']:.4f} / {sel['f1']:.4f} |",
+        f"| Baseline (Logistic Regression) ROC-AUC | {lr['roc_auc']:.4f} (зөрүү {sel['roc_auc'] - lr['roc_auc']:+.4f}) |",
+        f"| Хуурамч дохионы хувь (FP / бодит эрсдэлгүй) | {fp_rate:.1%} |",
+    ]
+    if tv.get("available"):
+        t = tv["models"][best_name]
+        lines.append(f"| Хугацааны шалгалт ({tv['train_period'].split(' ')[0]} → {tv['test_period'].split(' ')[0]}) ROC-AUC | {t['roc_auc']:.4f} |")
+    lines += [
+        "",
+        "## Нэг өгүүлбэрээр",
+        "",
+        f"> Сурагчаар бүлэглэж хуваахад ROC-AUC {sel['roc_auc']:.3f}; энгийн Logistic Regression-оос "
+        f"{sel['roc_auc'] - lr['roc_auc']:+.3f}-аар л өндөр. " +
+        (f"Шинэ жилийн сурагчид дээр {tv['models'][best_name]['roc_auc']:.3f} болж буурдаг." if tv.get("available") else ""),
+        "> Загвар нь онош биш, зөвхөн багшид анхаарах дохио өгнө.",
+    ]
+    (REPORT_DIR / "slide_numbers.md").write_text("\n".join(lines), encoding="utf-8")
 
 
 if __name__ == "__main__":

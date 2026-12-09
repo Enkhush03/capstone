@@ -143,7 +143,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       body.innerHTML = `<tr><td colspan="6" class="muted">Харьцуулалтын мэдээлэл байхгүй.</td></tr>`;
       return;
     }
-    const names = { random_forest: "Random Forest", xgboost: "XGBoost" };
+    const names = { logistic_regression: "Logistic Regression (baseline)", random_forest: "Random Forest", xgboost: "XGBoost" };
     const selected = String(model.name || "").toLowerCase().includes("xgboost") ? "xgboost" : "random_forest";
     const fmt = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? "—" : Number(v).toFixed(4));
     body.innerHTML = Object.entries(model.comparison).map(([key, value]) => `

@@ -198,7 +198,7 @@ data/raw/*.csv
                 ├─ exclude date_unregistration <= 28
                 │
                 ▼
-      train/test split (80/20, stratified)
+      train/test split (80/20, stratified, сурагчаар бүлэглэсэн)
                 │
         ┌───────┴────────┐
         ▼                ▼

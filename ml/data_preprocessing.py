@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pandas as pd
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import StratifiedGroupKFold
 
 from config import settings
 from ml.feature_engineering import FEATURE_COLUMNS, build_features, dataset_profile, load_raw
@@ -62,14 +62,24 @@ def split_dataset(
     random_state: int = 42,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series]:
     """
-    Давхаргат (stratified) хуваалт. Эрсдэлтэй/эрсдэлгүй харьцаа
-    train болон test дээр ижил байна.
+    Сурагчаар бүлэглэсэн (grouped) + давхаргат (stratified) хуваалт.
+
+    Яагаад: OULAD-д нэг сурагч (id_student) хэд хэдэн хичээл/семестрт орж болно.
+    Мөрөөр нь санамсаргүй хуваавал нэг сурагчийн мөр train болон test хоёуланд
+    орж, үнэлгээ хэт өндөр гарна (data leakage). Тиймээс id_student-ээр
+    бүлэглэж, нэг сурагч зөвхөн нэг талд орно. Эрсдэлтэй/эрсдэлгүй харьцаа
+    аль болох ижил байлгана.
     """
     X = frame[FEATURE_COLUMNS].astype(float)
     y = frame["target"].astype(int)
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=test_size, random_state=random_state, stratify=y
-    )
+    groups = frame["id_student"]
+    n_splits = max(2, round(1 / test_size))
+    splitter = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=random_state)
+    train_idx, test_idx = next(splitter.split(X, y, groups))
+    X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
+    y_train, y_test = y.iloc[train_idx], y.iloc[test_idx]
+    overlap = set(groups.iloc[train_idx]) & set(groups.iloc[test_idx])
+    assert not overlap, f"Сурагч train болон test-д давхар орсон: {len(overlap)}"
     return X_train, X_test, y_train, y_test
 
 
