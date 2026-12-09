@@ -347,3 +347,29 @@ def test_admin_sees_all_students(client):
         ).json()["access_token"]},
     )
     assert teacher_view.json()["total"] == 72  # бүх 72 сурагч нэг багшид хамаарна
+
+
+def test_activity_only_flag_marks_modules_without_early_assessments(client, auth_headers):
+    """
+    Эхний 28 хоногт үнэлгээгүй хичээл (EEE/GGG болон зарим семестр) дээр дохио зөвхөн идэвхэд
+    тулгуурлана. API үүнийг `activity_only` гэж тэмдэглэж, UI «нягтлан шалга» гэнэ.
+    """
+    items = []
+    for page in (1, 2):
+        body = client.get(f"/api/students?page={page}&page_size=50", headers=auth_headers).json()
+        items += body["items"]
+    assert items and all(isinstance(i["activity_only"], bool) for i in items)
+    assert any(i["activity_only"] for i in items), "Демо дотор үнэлгээгүй модуль байх ёстой"
+    # Тэмдэг нь тухайн сурагчийн feature-тэй таарна (n_due_28 == 0), мөн EEE/GGG бүгд тэмдэглэгдэнэ.
+    import json
+    from config import settings
+
+    demo = {x["id"]: x for x in json.loads((settings.data_processed_dir / "demo_students.json").read_text(encoding="utf-8"))}
+    for i in items:
+        assert i["activity_only"] == (demo[i["id"]]["features"]["n_due_28"] == 0), i["id"]
+        if i["course_code"].split("-")[0] in {"EEE", "GGG"}:
+            assert i["activity_only"] is True, i["course_code"]
+
+    flagged = next(i for i in items if i["activity_only"])
+    profile = client.get(f"/api/students/{flagged['id']}", headers=auth_headers).json()
+    assert profile["activity_only"] is True

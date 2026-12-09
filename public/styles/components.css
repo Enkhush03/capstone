@@ -449,3 +449,14 @@ body.modal-open { overflow: hidden; }
   }
   .icon-btn, .page-btn, .modal-close { min-width: 44px; }
 }
+
+/* Үнэлгээгүй хичээл: дохио зөвхөн идэвхэд тулгуурласан */
+.note-tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  margin-left: 8px; padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--cream-dark); color: var(--ink-soft);
+  font-size: 12px; font-weight: 500; line-height: 1.5; white-space: nowrap;
+  vertical-align: middle; cursor: help;
+}
+.note-tag .icon { width: 13px; height: 13px; }

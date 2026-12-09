@@ -136,7 +136,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 </span>
               </div>
             </td>
-            <td><span class="tag">${ES.escapeHtml(s.course_code)}</span></td>
+            <td><span class="tag">${ES.escapeHtml(s.course_code)}</span> ${ES.activityOnlyTag(s)}</td>
             <td><span class="mono">${ES.formatNumber(s.activity_total)}</span> <span class="text-xs muted">үйлдэл</span></td>
             <td>${trendCell(s)}</td>
             <td>${ES.riskPill(s.risk_category || "low")}</td>
@@ -163,7 +163,7 @@ document.addEventListener("DOMContentLoaded", () => {
           ${ES.riskPill(s.risk_category || "low")}
         </div>
         <div class="student-card-meta">
-          <span class="tag">${ES.escapeHtml(s.course_code)}</span>
+          <span class="tag">${ES.escapeHtml(s.course_code)}</span>${ES.activityOnlyTag(s)}
           <span>${ES.formatNumber(s.activity_total)} үйлдэл</span>
           <span class="dot-sep"></span>
           <span>${s.last_week ? `${s.last_week}-р долоо хоног` : "—"}</span>

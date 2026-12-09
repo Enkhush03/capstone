@@ -96,7 +96,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <span class="queue-rank" aria-hidden="true">${i + 1}</span>
         <div class="queue-who">
           <a class="queue-name" href="${href}">${ES.escapeHtml(s.full_name)}</a>
-          <span class="queue-course">${ES.escapeHtml(s.course_code)}</span>
+          <span class="queue-course">${ES.escapeHtml(s.course_code)}${ES.activityOnlyTag(s)}</span>
         </div>
         <span class="queue-reason"><i data-lucide="${reason.icon}" class="icon"></i>${reason.text}</span>
         <span class="queue-strip" title="Сүүлийн 4 долоо хоногийн идэвх">${ES.sparkline(s.spark, s.trend === "down" || Number((s.spark || [])[3]) === 0)}</span>

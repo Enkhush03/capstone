@@ -46,6 +46,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <div class="pf-id-text">
             <h1 class="pf-name">${ES.escapeHtml(s.full_name)}</h1>
             <p class="pf-course">${ES.escapeHtml(s.course_name)}</p>
+            ${s.activity_only ? `<p class="pf-caution"><i data-lucide="circle-help" class="icon"></i>Энэ хичээлд эхний 28 хоногт үнэлгээ байхгүй. Дохио зөвхөн идэвхэд тулгуурласан тул илүү нягтлан шалгана уу.</p>` : ""}
           </div>
         </div>
         <div class="pf-risk">

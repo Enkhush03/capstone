@@ -687,3 +687,7 @@
   .filter-bar .btn-ghost { grid-column: 1 / -1; }
   .filter-card .label { font-size: 12px; }
 }
+
+.pf-caution { display: flex; align-items: flex-start; gap: 8px; max-width: 52ch; margin-top: 10px; font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
+.pf-caution .icon { width: 17px; height: 17px; flex: 0 0 auto; margin-top: 2px; }
+.queue-course .note-tag { margin-left: 8px; }

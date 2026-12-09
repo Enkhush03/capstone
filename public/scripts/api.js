@@ -175,6 +175,13 @@ const ES = (() => {
     return `<span class="risk-pill ${cat}"><span class="dot" aria-hidden="true"></span>${RISK_LABELS[cat]}${extra}</span>`;
   }
 
+  /** Үнэлгээгүй хичээл: дохио зөвхөн идэвхэд тулгуурласан тул нягтлан шалгах тэмдэг. */
+  function activityOnlyTag(student) {
+    if (!student || !student.activity_only) return "";
+    return `<span class="note-tag" title="Энэ хичээлд эхний 28 хоногт үнэлгээ байхгүй. Дохио зөвхөн идэвхэд тулгуурласан тул нягтлан шалгана уу.">` +
+      `<i data-lucide="circle-help" class="icon"></i>Үнэлгээгүй</span>`;
+  }
+
   function statusPill(status) {
     const safe = STATUS_LABELS[status] ? status : "planned";
     return `<span class="status-pill ${safe}"><span class="dot" aria-hidden="true"></span>${STATUS_LABELS[safe]}</span>`;
@@ -293,7 +300,7 @@ const ES = (() => {
   return {
     ApiError, api, getToken, getUser, saveSession, clearSession, logout, requireAuth,
     escapeHtml, formatNumber, formatPercent, formatDate, daysAgo, initials,
-    riskPill, statusPill, riskLabel: (c) => RISK_LABELS[c] || "—",
+    riskPill, statusPill, activityOnlyTag, riskLabel: (c) => RISK_LABELS[c] || "—",
     statusLabel: (s) => STATUS_LABELS[s] || "—",
     sparkline, toast, setLoading, errorState, emptyState, debounce, queryParam,
     chartTheme, destroyChart, mountChart,

@@ -194,6 +194,20 @@ def _vle_features(vle: pd.DataFrame, window_days: int) -> pd.DataFrame:
     return out
 
 
+def _course_due_table(assessments: pd.DataFrame, window_days: int) -> pd.DataFrame:
+    """
+    Хичээл-семестр тутмын эхний 28 хоногт дуусах үнэлгээний тоо ба жин.
+    Энэ нь СУРАГЧИЙН биш ХИЧЭЭЛИЙН шинж чанар тул нэг ч ажил илгээгээгүй
+    сурагчид ч мөн адил хамаарна (өмнө нь зөвхөн илгээсэн сурагчид л авдаг байсан).
+    """
+    due = assessments[assessments["date"] < window_days]
+    return (
+        due.groupby(["code_module", "code_presentation"])
+        .agg(n_due_28=("id_assessment", "nunique"), total_weight=("weight", "sum"))
+        .reset_index()
+    )
+
+
 def _assessment_features(
     assessments: pd.DataFrame,
     student_assessment: pd.DataFrame,
@@ -204,11 +218,6 @@ def _assessment_features(
     Илгээсэн огноо эсвэл дуусах огноо 28-аас хойш бол оруулахгүй (leakage хамгаалалт).
     """
     due = assessments[assessments["date"] < window_days].copy()
-    due_by_course = (
-        due.groupby(["code_module", "code_presentation"])
-        .agg(n_due_28=("id_assessment", "nunique"), total_weight=("weight", "sum"))
-        .reset_index()
-    )
 
     # Зөвхөн эхний 28 хоногт дуусах үнэлгээг авна.
     due_small = due[["id_assessment", "code_module", "code_presentation", "date", "weight"]]
@@ -234,7 +243,6 @@ def _assessment_features(
         np.nan,
     )
     grouped = grouped.drop(columns=["weighted_score_sum", "weight_sum"])
-    grouped = grouped.merge(due_by_course, on=["code_module", "code_presentation"], how="left")
     return grouped
 
 
@@ -276,6 +284,10 @@ def build_features(
     ).merge(
         _assessment_features(assessments, student_assessment, window_days),
         on=KEY, how="left",
+    ).merge(
+        # Хичээлийн түвшний тоо: нэг ч ажил илгээгээгүй сурагчид ч NaN болохгүй.
+        _course_due_table(assessments, window_days),
+        on=["code_module", "code_presentation"], how="left",
     )
 
     # Идэвхгүй сурагчдын VLE утгыг 0 болгоно.

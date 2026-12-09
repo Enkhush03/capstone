@@ -696,8 +696,11 @@ def _write_markdown_report(metadata: dict, results: dict, best_name: str) -> Non
         f"**{results['logistic_regression']['holdout']['selected_threshold']['roc_auc']:.4f}**, "
         f"сонгосон {best_name} **{results[best_name]['holdout']['selected_threshold']['roc_auc']:.4f}** "
         f"(зөрүү **{gain:+.4f}**).",
-        ("- Зөрүү бага: энгийн шугаман загвар аль хэдийн хүчтэй тул нарийн загварын давуу тал "
-         "хязгаарлагдмал. XGBoost-ийг сонгосон гол шалтгаан нь recall/F1 болон SHAP тайлбар."
+        ("- Зөрүү өчүүхэн (CV-ийн стандарт хазайлтаас бага): энгийн Logistic Regression хангалттай сайн. "
+         "XGBoost-ийг зөвхөн «үндсэн загваруудын» дундаас CV ROC-AUC хамгийн өндрөөр нь сонгосон; "
+         "загвараа энгийн болгох нь үндэслэлтэй сонголт."
+         if gain < 0.01 else
+         "- Зөрүү бага: шугаман baseline аль хэдийн хүчтэй тул нарийн загварын давуу тал хязгаарлагдмал."
          if gain < 0.03 else "- Нарийн загвар baseline-ээс тодорхой илүү."),
     ]
     tv = metadata.get("temporal_validation", {})

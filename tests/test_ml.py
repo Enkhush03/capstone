@@ -227,6 +227,8 @@ def test_zero_activity_student_features_are_not_inverted():
     assert quiet["last_activity_day"] == -1
     assert quiet["activity_decline_ratio"] == 1.0
     assert quiet["max_gap_days"] == 28
+    # Нэг ч ажил илгээгээгүй ч хичээлд 1 үнэлгээ дууссан: n_due=1, хоцорсон=1 (өмнө нь 0, 0 байсан)
+    assert quiet["n_due_28"] == 1 and quiet["missed_28"] == 1 and quiet["submit_rate_28"] == 0
     # Идэвхтэй сурагчид нөлөөлөөгүй
     active = frame.loc[1]
     assert active["inactive_days"] == 24

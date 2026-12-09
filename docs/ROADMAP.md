@@ -128,8 +128,8 @@
 | Автомат тест | 33+ | 33 ✅ |
 | Frontend хуудас | 8 | 8 ✅ |
 | API endpoint | 20 | 20 ✅ |
-| ML ROC-AUC | > 0.70 | 0.7532 ✅ (шинэ жилд 0.7208) |
-| ML Recall | > 0.75 | 0.7980 ✅ |
+| ML ROC-AUC | > 0.70 | 0.7622 ✅ (шинэ жилд 0.7316) |
+| ML Recall | > 0.75 | 0.8419 ✅ |
 | GenAI live eval | 20/20 | offline 20/20 ⚠️ |
 | Public URL | 1 | 0 ❌ |
 | Accessibility | ≥ 90 | хэмжээгүй ⏳ |

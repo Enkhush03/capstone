@@ -97,18 +97,18 @@ python -m uvicorn app:app --reload --port 8000
 
 **Харуулах:** `AI Insights`.
 
-- XGBoost ROC-AUC 0.7532, Recall 0.7980, F1 0.6715.
+- XGBoost ROC-AUC 0.7622, Recall 0.8419, F1 0.6715.
 - Logistic Regression baseline болон Random Forest-той харьцуулсан хүснэгт.
-- Confusion matrix: TP 1,963, FN 497.
+- Confusion matrix: TP 2,071, FN 389.
 - Глобал SHAP топ 10.
 - ROC/PR, SHAP зураг.
 
 **Хэлэх:**
 
 > «Нэг сурагч train болон test-д давхар орохгүйгээр сурагчаар бүлэглэж хуваасан.
-> XGBoost holdout ROC-AUC 0.753; энгийн Logistic Regression 0.739 тул давуу тал
-> бага. 2013 оноор сургаад 2014 онд шалгахад 0.721 болж буурдаг. Recall 0.80,
-> харин хуурамч дохио 47%. Threshold 0.38-г train-ийн out-of-fold таамаглалаар
+> XGBoost holdout ROC-AUC 0.762; энгийн Logistic Regression 0.759 — зөрүү өчүүхэн.
+> 2013 оноор сургаад 2014 онд шалгахад 0.732 болж буурдаг. Recall 0.84,
+> харин хуурамч дохио 54%. Threshold 0.34-г train-ийн out-of-fold таамаглалаар
 > сонгосон; тест өгөгдөл ашиглаагүй.»
 
 **Онцлох:** Confusion matrix-ийн FN-ийг онцлох.

@@ -231,6 +231,18 @@ def update_profile(user_id: str, full_name: str, language: str, notify_risk: boo
 # ------------------------------------------------------------------
 # Сургалтын жагсаалт / хайлт / шүүлт
 # ------------------------------------------------------------------
+def _activity_only(features: dict) -> bool:
+    """
+    Эхний 28 хоногт тухайн хичээлд үнэлгээ (n_due_28 == 0) байхгүй бол загвар
+    зөвхөн идэвхэд тулгуурлана. Ийм модулийн (жишээ нь EEE, GGG) шалгалтын AUC
+    бага (~0.65–0.74) тул UI дээр «нягтлан шалга» гэж тэмдэглэнэ.
+    """
+    try:
+        return float(features.get("n_due_28", 1)) == 0
+    except (TypeError, ValueError):
+        return False
+
+
 def _latest_risk_join() -> str:
     """Хамгийн сүүлийн risk prediction-той холбох SQL хэсэг."""
     return """
@@ -327,6 +339,7 @@ def list_students(
             SELECT s.id, s.student_code, s.full_name, s.enrollment_date, s.course_id,
                    c.course_name, c.course_code,
                    rp.risk_score, rp.risk_category, rp.model_name, rp.prediction_date,
+                   rp.feature_snapshot,
                    COALESCE(wa.activity_total, 0) AS activity_total,
                    COALESCE(wa.w1, 0) AS w1, COALESCE(wa.w2, 0) AS w2,
                    COALESCE(wa.w3, 0) AS w3, COALESCE(wa.w4, 0) AS w4,
@@ -341,6 +354,7 @@ def list_students(
     items = []
     for row in rows:
         item = dict(row)
+        item["activity_only"] = _activity_only(_json_load(item.pop("feature_snapshot", None), {}))
         # Жижиг sparkline графикт зориулж 4 долоо хоногийн цувааг хадгална.
         item["spark"] = [
             int(item["w1"] or 0), int(item["w2"] or 0),
@@ -413,6 +427,7 @@ def get_student(student_id: str, teacher_id: str) -> dict | None:
         student = dict(row)
         student["contributing_features"] = _json_load(student["contributing_features"], [])
         student["features"] = _json_load(student["feature_snapshot"], {})
+        student["activity_only"] = _activity_only(student["features"])
 
         activity = conn.execute(
             "SELECT * FROM weekly_activity WHERE student_id=? ORDER BY week_number",
