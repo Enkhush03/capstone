@@ -105,7 +105,11 @@ const ES = (() => {
     }
     clearTimeout(timer);
 
-    if (response.status === 401) {
+    const isAuthAttempt =
+      path.startsWith("/api/auth/login") ||
+      path.startsWith("/api/auth/register") ||
+      path.startsWith("/api/auth/demo-login");
+    if (response.status === 401 && !isAuthAttempt) {
       clearSession();
       window.location.replace("/index.html");
       throw new ApiError("Нэвтрэлтийн хугацаа дууссан.", 401);
@@ -116,7 +120,13 @@ const ES = (() => {
     if (!response.ok) {
       let message = "Алдаа гарлаа. Дахин оролдоно уу.";
       if (data && data.detail) {
-        message = typeof data.detail === "string" ? data.detail : "Оролтын өгөгдөл буруу байна.";
+        if (typeof data.detail === "string") {
+          message = data.detail;
+        } else if (Array.isArray(data.detail) && data.detail[0] && data.detail[0].msg) {
+          message = String(data.detail[0].msg).replace(/^Value error,\s*/i, "");
+        } else {
+          message = "Оролтын өгөгдөл буруу байна.";
+        }
       }
       throw new ApiError(message, response.status);
     }

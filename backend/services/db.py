@@ -32,6 +32,10 @@ class DuplicateStudentCode(Exception):
     """Ижил сурагчийн код аль хэдийн бүртгэгдсэн (API дээр 409)."""
 
 
+class DuplicateEmail(Exception):
+    """Ижил имэйлтэй багш аль хэдийн бүртгэлтэй (API дээр 409)."""
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -108,6 +112,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     role TEXT NOT NULL DEFAULT 'teacher' CHECK (role IN ('teacher', 'admin')),
     language TEXT NOT NULL DEFAULT 'mn',
     notify_risk INTEGER NOT NULL DEFAULT 1,
+    password_hash TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -200,6 +205,12 @@ def init_db(force_seed: bool = False) -> dict:
 
     with connect() as conn:
         conn.executescript(SCHEMA_SQL)
+        # Хуучин SQLite DB-д password_hash багана байхгүй бол нэмнэ (migration).
+        profile_columns = {
+            row["name"] for row in conn.execute("PRAGMA table_info(profiles)").fetchall()
+        }
+        if "password_hash" not in profile_columns:
+            conn.execute("ALTER TABLE profiles ADD COLUMN password_hash TEXT")
         teacher = conn.execute("SELECT id FROM profiles LIMIT 1").fetchone()
         if teacher is None:
             count = seed_demo(conn)
@@ -221,6 +232,29 @@ def get_teacher(email: str | None = None) -> dict | None:
 def get_profile(user_id: str) -> dict | None:
     with connect() as conn:
         return _row(conn.execute("SELECT * FROM profiles WHERE id = ?", (user_id,)).fetchone())
+
+
+def create_teacher(full_name: str, email: str, password_hash: str) -> dict:
+    """Нууц үгтэй шинэ багшийн бүртгэл үүсгэнэ. Имэйл давхардвал DuplicateEmail."""
+    teacher_id = f"teacher-{uuid.uuid4().hex[:12]}"
+    now = _now()
+    with connect() as conn:
+        exists = conn.execute(
+            "SELECT 1 FROM profiles WHERE email = ?", (email,)
+        ).fetchone()
+        if exists is not None:
+            raise DuplicateEmail(email)
+        try:
+            conn.execute(
+                "INSERT INTO profiles "
+                "(id, full_name, email, role, language, notify_risk, password_hash, created_at, updated_at) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
+                (teacher_id, full_name, email, "teacher", "mn", 1, password_hash, now, now),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise DuplicateEmail(email) from exc
+        row = conn.execute("SELECT * FROM profiles WHERE id = ?", (teacher_id,)).fetchone()
+        return dict(row)
 
 
 def update_profile(user_id: str, full_name: str, language: str, notify_risk: bool) -> dict:

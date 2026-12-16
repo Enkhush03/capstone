@@ -36,42 +36,111 @@
       <p class="login-foot">Демо систем (OULAD нээлттэй өгөгдөл). Оноо нь онош биш.</p>
     </section>
 
-    <!-- Баруун тал: нэвтрэх карт -->
+    <!-- Баруун тал: нэвтрэх / бүртгүүлэх карт -->
     <section class="login-panel" aria-labelledby="login-title">
       <div class="login-card">
-        <h2 id="login-title">Тавтай морил</h2>
-        <p>Демо багшаар нэвтэрч эхэлнэ үү.</p>
+        <div class="auth-tabs" role="tablist" aria-label="Нэвтрэх эсвэл бүртгүүлэх">
+          <button class="auth-tab is-active" id="tab-login" type="button" role="tab"
+                  aria-selected="true" aria-controls="login-form">Нэвтрэх</button>
+          <button class="auth-tab" id="tab-register" type="button" role="tab"
+                  aria-selected="false" aria-controls="register-form">Бүртгүүлэх</button>
+        </div>
 
-        <form class="login-form" id="login-form" novalidate>
+        <h2 id="login-title">Тавтай морил</h2>
+        <p id="auth-subtitle">Имэйл, нууц үгээрээ нэвтэрнэ үү.</p>
+
+        <!-- Нэвтрэх форм -->
+        <form class="login-form" id="login-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
           <div class="field">
-            <label class="label" for="teacher-name">Таны нэр</label>
+            <label class="label" for="login-email">Ажлын имэйл</label>
             <div class="input-with-icon">
-              <i data-lucide="user-round" class="icon"></i>
-              <input class="input" id="teacher-name" name="name" type="text" maxlength="60"
-                     placeholder="Жишээ: Батбаяр" autocomplete="name" aria-describedby="name-hint">
+              <i data-lucide="mail" class="icon"></i>
+              <input class="input" id="login-email" name="email" type="email"
+                     placeholder="bagsh@school.mn" autocomplete="email" required>
             </div>
-            <p class="hint" id="name-hint">Самбар дээр таныг ингэж дуудна. Заавал биш.</p>
           </div>
 
           <div class="field">
-            <label class="label" for="email">Ажлын имэйл</label>
+            <label class="label" for="login-password">Нууц үг</label>
             <div class="input-with-icon">
-              <i data-lucide="mail" class="icon"></i>
-              <input class="input" id="email" name="email" type="email"
-                     value="teacher@earlysense.mn" autocomplete="email" required
-                     aria-describedby="email-hint">
+              <i data-lucide="lock-keyhole" class="icon"></i>
+              <input class="input" id="login-password" name="password" type="password"
+                     placeholder="••••••••" autocomplete="current-password" required>
             </div>
-            <p class="hint" id="email-hint">Нууц үг шаардахгүй.</p>
           </div>
 
           <p class="error-text" id="login-error" role="alert" aria-live="polite"></p>
 
           <button class="btn btn-primary btn-lg btn-block" id="login-btn" type="submit">
             <i data-lucide="log-in" class="icon"></i>
+            Нэвтрэх
+          </button>
+
+          <div class="auth-divider"><span>эсвэл</span></div>
+
+          <button class="btn btn-secondary btn-block" id="demo-btn" type="button">
+            <i data-lucide="sparkles" class="icon"></i>
             Демо багшаар нэвтрэх
+          </button>
+          <p class="hint" style="text-align:center;margin-top:-4px">
+            Демо бүртгэл нууц үг шаардахгүй (зөвхөн танилцуулгад).
+          </p>
+        </form>
+
+        <!-- Бүртгүүлэх форм -->
+        <form class="login-form" id="register-form" role="tabpanel" aria-labelledby="tab-register" hidden novalidate>
+          <div class="field">
+            <label class="label" for="register-name">Таны нэр</label>
+            <div class="input-with-icon">
+              <i data-lucide="user-round" class="icon"></i>
+              <input class="input" id="register-name" name="name" type="text" maxlength="120"
+                     placeholder="Жишээ: Батбаяр Энхбат" autocomplete="name" required>
+            </div>
+            <p class="hint">Самбар болон профайлд харагдах нэр.</p>
+          </div>
+
+          <div class="field">
+            <label class="label" for="register-email">Ажлын имэйл</label>
+            <div class="input-with-icon">
+              <i data-lucide="mail" class="icon"></i>
+              <input class="input" id="register-email" name="email" type="email"
+                     placeholder="bagsh@school.mn" autocomplete="email" required>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="register-password">Нууц үг</label>
+            <div class="input-with-icon">
+              <i data-lucide="lock-keyhole" class="icon"></i>
+              <input class="input" id="register-password" name="password" type="password"
+                     placeholder="Дор хаяж 8 тэмдэгт" autocomplete="new-password"
+                     minlength="8" maxlength="128" aria-describedby="password-hint" required>
+            </div>
+            <p class="hint" id="password-hint">Дор хаяж 8 тэмдэгт, нэг үсэг, нэг тоо агуулна.</p>
+          </div>
+
+          <div class="field">
+            <label class="label" for="register-confirm">Нууц үг давтах</label>
+            <div class="input-with-icon">
+              <i data-lucide="shield-check" class="icon"></i>
+              <input class="input" id="register-confirm" name="password_confirm" type="password"
+                     placeholder="Нууц үгээ дахин бичнэ үү" autocomplete="new-password"
+                     maxlength="128" required>
+            </div>
+          </div>
+
+          <p class="error-text" id="register-error" role="alert" aria-live="polite"></p>
+
+          <button class="btn btn-primary btn-lg btn-block" id="register-btn" type="submit">
+            <i data-lucide="user-plus" class="icon"></i>
+            Бүртгэл үүсгэх
           </button>
         </form>
 
+        <div class="login-demo-note">
+          <strong>Нууц үг</strong> нь сервер дээр PBKDF2 hash-аар хадгалагдана.
+          Браузер эсвэл логт ил гаргахгүй.
+        </div>
       </div>
     </section>
   </main>

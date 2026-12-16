@@ -16,6 +16,7 @@ create extension if not exists "pgcrypto";
 -- ------------------------------------------------------------
 -- 1. profiles — багш/админ хэрэглэгчийн профайл
 -- auth.users-тай 1:1 холбогдоно. role нь эрхийн хяналтын үндэс.
+-- Нууц үгийг Supabase Auth (auth.users) удирддаг тул profiles-д хадгалахгүй.
 -- ------------------------------------------------------------
 create table if not exists public.profiles (
     id          uuid primary key references auth.users(id) on delete cascade,

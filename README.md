@@ -82,12 +82,18 @@ EarlySense нь:
 
 ## 3. Гол боломжууд
 
-### Нэвтрэх хуудас (`/index.html`)
+### Нэвтрэх ба бүртгүүлэх хуудас (`/index.html`)
 
-- Демо багшийн имэйлээр нэвтрэх (нууц үггүй, зөвхөн демо).
-- «Таны нэр» талбар (заавал биш) — dashboard-ийн мэндчилгээ болон topbar-т
-  ашиглагдана. Зөвхөн тухайн хөтчийн `localStorage`-д хадгалагдана.
-- `?demo=1` параметрээр шууд нэвтрэх — шүүгчид танилцуулахад тохиромжтой.
+- **Нэвтрэх** таб: имэйл + нууц үг (`POST /api/auth/login`).
+- **Бүртгүүлэх** таб: нэр, имэйл, нууц үг (`POST /api/auth/register`).
+  Нууц үг дор хаяж 8 тэмдэгт, нэг үсэг, нэг тоо агуулна.
+- Нууц үг нь PBKDF2-HMAC-SHA256 (600k давталт, санамсаргүй salt) hash-аар
+  хадгалагдана. Нээлттэй нууц үг DB эсвэл логт хэзээ ч орохгүй.
+- «Демо багшаар нэвтрэх» товч — зөвхөн `AUTH_MODE=demo` үед ажиллана.
+  Seed хийсэн демо бүртгэлд нууц үг байхгүй тул demo-login-оор орно.
+- `?demo=1` параметрээр шууд демо нэвтрэлт хийнэ.
+- Буруу нууц үг болон бүртгэлгүй имэйл ижил 401 буцаана (account enumeration
+  хязгаарлана). Login/register-д IP-аар rate limit тавьсан.
 - HMAC гарын үсэгтэй, 12 цагийн хугацаатай токен.
 
 ### Dashboard (`/pages/dashboard.html`)
@@ -217,7 +223,7 @@ EarlySense нь:
 | DB (production) | PostgreSQL / Supabase | `database/schema.sql` бэлэн |
 | ML | scikit-learn, XGBoost, SHAP, joblib, pandas, numpy | Бодит сургалт |
 | GenAI | Gemini REST / OpenAI REST | Түлхүүргүй үед offline fallback |
-| Тест | pytest, FastAPI TestClient | 50 тест |
+| Тест | pytest, FastAPI TestClient | 53 тест |
 | Auth (демо) | HMAC-SHA256 токен | 12 цаг |
 | Auth (production) | Supabase Auth JWT | Загварчилсан |
 
@@ -459,8 +465,10 @@ python app.py
 
 ### 8.8 Нэвтрэх
 
-- Имэйл: `teacher@earlysense.mn`
-- Нууц үг: **шаардлагагүй** (демо горим)
+- **Бүртгэл:** «Бүртгүүлэх» табаас нэр, имэйл, нууц үгээр шинэ бүртгэл үүсгэнэ.
+- **Нэвтрэх:** имэйл, нууц үгээ оруулна.
+- **Демо:** `teacher@earlysense.mn`, нууц үг шаардлагагүй
+  (`AUTH_MODE=demo` үед «Демо багшаар нэвтрэх»).
 - Эсвэл шууд: <http://127.0.0.1:8000/index.html?demo=1>
 
 > Демо DB эхний удаа автоматаар seed хийгдэж, 72 бодит OULAD сурагч,
@@ -759,7 +767,9 @@ python -m genai.evaluation
 | Method | Path | Тайлбар |
 |---|---|---|
 | `GET` | `/api/health` | Системийн төлөв |
-| `POST` | `/api/auth/demo-login` | Демо нэвтрэлт |
+| `POST` | `/api/auth/register` | Шинэ багшийн бүртгэл (имэйл + нууц үг) |
+| `POST` | `/api/auth/login` | Имэйл, нууц үгээр нэвтрэх |
+| `POST` | `/api/auth/demo-login` | Демо нэвтрэлт (`AUTH_MODE=demo` үед) |
 | `GET` | `/api/auth/me` | Одоогийн хэрэглэгч |
 | `POST` | `/api/auth/logout` | Гарах |
 | `GET` | `/api/meta` | Загвар, GenAI, эрсдэлийн бүс |
@@ -786,7 +796,17 @@ python -m genai.evaluation
 ### Жишээ
 
 ```bash
-# 1. Нэвтрэх
+# 1a. Бүртгүүлэх (шинэ багш)
+curl -X POST http://127.0.0.1:8000/api/auth/register \
+  -H "Content-Type: application/json" \
+  -d "{\"full_name\":\"Батбаяр Энхбат\",\"email\":\"bagsh@school.mn\",\"password\":\"SecurePass123\"}"
+
+# 1b. Имэйл, нууц үгээр нэвтрэх
+curl -X POST http://127.0.0.1:8000/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"bagsh@school.mn\",\"password\":\"SecurePass123\"}"
+
+# 1c. Демо нэвтрэлт (AUTH_MODE=demo үед)
 curl -X POST http://127.0.0.1:8000/api/auth/demo-login \
   -H "Content-Type: application/json" \
   -d "{\"email\":\"teacher@earlysense.mn\"}"
@@ -812,6 +832,9 @@ curl -X POST http://127.0.0.1:8000/api/students \
 
 - `/api/predict`: 40 хүсэлт / 60 сек / хэрэглэгч
 - `/api/assistant/chat`: 20 хүсэлт / 10 мин / хэрэглэгч
+- `/api/auth/login`: 20 оролдлого / 5 мин / IP
+- `/api/auth/register`: 10 оролдлого / 10 мин / IP
+- `/api/auth/demo-login`: 30 оролдлого / 5 мин / IP
 
 ---
 
@@ -864,14 +887,15 @@ python -c "from backend.services import db; print(db.init_db(force_seed=True))"
 python -m pytest
 ```
 
-Одоогийн үр дүн: **50 passed**.
+Одоогийн үр дүн: **53 passed**.
 
 Тестууд:
 
-- `tests/test_api.py` — health, auth, meta, dashboard, students (жагсаалт,
-  профайл, шинэ нэмэх, засах, давхар код 409), courses, notes, insights,
-  predict (+ defaults), interventions, assistant, settings, security headers,
-  static pages, admin scope.
+- `tests/test_api.py` — health, auth (register/login, PBKDF2 hash, demo-login
+  gate, password бүртгэлээр тойрч орохгүй байх), meta, dashboard, students
+  (жагсаалт, профайл, шинэ нэмэх, засах, давхар код 409), courses, notes,
+  insights, predict (+ defaults), interventions, assistant, settings,
+  security headers, static pages, admin scope.
 - `tests/test_ml.py` — загварын файл, metadata, метрик, threshold, SHAP,
   missing/negative утга, risk band.
 - `tests/test_genai_extras.py` — cache, few-shot, rubric, offline хариултын
@@ -886,7 +910,8 @@ python scripts/check_links.py
 
 ### Гараар шалгах
 
-1. `?demo=1`-ээр нэвтрэх; «Таны нэр» бичиж dashboard-ийн мэндчилгээ шалгах.
+1. `?demo=1`-ээр демо нэвтрэлт хийх; «Бүртгүүлэх» табаар шинэ бүртгэл
+   үүсгэж, имэйл/нууц үгээр дахин нэвтрэх. Dashboard-ийн мэндчилгээ шалгах.
 2. Dashboard графикууд ачаалагдсан эсэх.
 3. Сурагчийн жагсаалтад хайлт/шүүлт/хуудаслалт, «Сурагч нэмэх» modal.
 4. Профайл дээр SHAP, тэмдэглэл нэмэх, «Засах» modal.
@@ -922,18 +947,24 @@ Chrome headless:
 - API түлхүүр зөвхөн сервер талд (`.env`).
 - HMAC-SHA256 гарын үсэгтэй токен; 12 цагийн expiry.
 - Токен өөрчлөгдвөл signature шалгалтаар татгалзана.
-- Pydantic-аар оролт шалгах (урт, төрөл, whitelist).
+- Pydantic-аар оролт шалгах (урт, төрөл, whitelist; нууц үгийн хүчийг мөн).
 - SQL параметрчилал (SQL injection-оос хамгаална).
 - CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`,
   `Referrer-Policy`, `Permissions-Policy`.
-- Rate limit (predict, chat).
+- Нууц үг PBKDF2-HMAC-SHA256 (600k давталт, санамсаргүй salt) hash-аар
+  хадгалагдаж, `hmac.compare_digest`-ээр харьцуулагдана.
+- Login/register IP-аар rate limit; demo-login зөвхөн `AUTH_MODE=demo` үед.
+- Нууц үгтэй бүртгэлд demo-login ажиллахгүй (имэйлээр тойрч орохгүй).
+- Rate limit (predict, chat, login, register).
 - Supabase schema дээр RLS.
 - Демо DB болон `.env` Git-д орохгүй.
 
 ### Анхаарах
 
-- Демо нэвтрэлт нь **production auth биш**. Бодит сургуульд Supabase Auth,
-  SSO эсвэл багшийн бүртгэлийн систем холбох шаардлагатай.
+- `AUTH_MODE=password` үед демо нэвтрэлт унтарч, зөвхөн имэйл/нууц үгээр
+  нэвтэрнэ. `AUTH_MODE=demo` үед seeded демо бүртгэлээр шууд орно.
+- Бодит сургуулийн орчинд Supabase Auth, SSO эсвэл багшийн бүртгэлийн
+  системтэй холбох шаардлагатай.
 - `DEMO_SECRET`-ийг production-д заавал урт, санамсаргүй утгаар солино.
 - Журмын бүртгэл (audit log) production-д нэмэх ёстой.
 
@@ -973,6 +1004,7 @@ python -m uvicorn app:app --host 0.0.0.0 --port $PORT
 ```dotenv
 APP_ENV=production
 DEMO_SECRET=<урт санамсаргүй утга>
+AUTH_MODE=password
 DEMO_TEACHER_EMAIL=teacher@earlysense.mn
 GENAI_PROVIDER=gemini
 GEMINI_API_KEY=<key>
@@ -985,7 +1017,7 @@ GEMINI_API_KEY=<key>
 
 - Free tier дээр файлын систем түр зуурын байж болно. SQLite-г production-д
   ашиглахгүй; Supabase руу шилжинэ.
-- Демо auth-ыг production-д ашиглахгүй.
+- Production-д `AUTH_MODE=password` болгож демо нэвтрэлтийг унтраана.
 - HTTPS-ийг платформ автоматаар өгнө.
 
 ### Локал production туршилт

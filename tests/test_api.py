@@ -47,6 +47,99 @@ def test_demo_login_and_me(client, auth_headers):
     assert body["role"] in {"teacher", "admin"}
 
 
+def test_password_hash_is_salted_and_verified():
+    from backend.utils.security import hash_password, verify_password
+
+    first = hash_password("SecurePass123")
+    second = hash_password("SecurePass123")
+    assert first.startswith("pbkdf2_sha256$")
+    assert first != second  # Ямар ч salt тус бүр өөр hash
+    assert "SecurePass123" not in first
+    assert verify_password("SecurePass123", first) is True
+    assert verify_password("SecurePass123", second) is True
+    assert verify_password("WrongPass123", first) is False
+    assert verify_password("SecurePass123", None) is False
+    assert verify_password("SecurePass123", "not-a-valid-hash") is False
+
+
+def test_register_login_flow_and_password_protection(client):
+    email = "new.teacher@example.com"
+    password = "SecurePass123"
+
+    # Сул нууц үг (8 тэмдэгтээс богино/үсэг тоогүй) 422
+    weak = client.post(
+        "/api/auth/register",
+        json={"full_name": "Тест Багш", "email": email, "password": "short"},
+    )
+    assert weak.status_code == 422
+
+    reg = client.post(
+        "/api/auth/register",
+        json={"full_name": "Тест Багш", "email": email, "password": password},
+    )
+    assert reg.status_code == 201, reg.text
+    body = reg.json()
+    assert body["mode"] == "password"
+    assert body["user"]["email"] == email
+    assert body["user"]["full_name"] == "Тест Багш"
+    assert "password_hash" not in reg.text
+
+    # DB-д нээлттэй нууц үг биш, hash хадгалагдсан
+    from backend.services import db
+
+    profile = db.get_teacher(email)
+    assert profile["password_hash"].startswith("pbkdf2_sha256$")
+    assert password not in profile["password_hash"]
+
+    # Ижил имэйлээр дахин бүртгүүлэх боломжгүй
+    dup = client.post(
+        "/api/auth/register",
+        json={"full_name": "Өөр Багш", "email": email, "password": "AnotherPass123"},
+    )
+    assert dup.status_code == 409
+
+    # Нууц үгтэй бүртгэлд demo-login ажиллахгүй
+    bypass = client.post("/api/auth/demo-login", json={"email": email})
+    assert bypass.status_code == 401
+
+    # Буруу нууц үг / бүртгэлгүй имэйл ижил 401
+    wrong = client.post(
+        "/api/auth/login", json={"email": email, "password": "WrongPass123"}
+    )
+    assert wrong.status_code == 401
+    assert wrong.json()["detail"] == "Имэйл эсвэл нууц үг буруу байна."
+    unknown = client.post(
+        "/api/auth/login", json={"email": "nobody@example.com", "password": password}
+    )
+    assert unknown.status_code == 401
+    assert unknown.json()["detail"] == wrong.json()["detail"]
+
+    # Зөв нууц үгээр нэвтэрч, /api/auth/me ажиллана
+    ok = client.post(
+        "/api/auth/login", json={"email": email.upper(), "password": password}
+    )
+    assert ok.status_code == 200, ok.text
+    headers = {"Authorization": f"Bearer {ok.json()['access_token']}"}
+    me = client.get("/api/auth/me", headers=headers)
+    assert me.status_code == 200
+    assert me.json()["email"] == email
+    assert "password_hash" not in me.text
+
+    # Seed хийсэн демо бүртгэл (нууц үггүй) demo-login-оор ажилласаар байна
+    seeded = client.post(
+        "/api/auth/demo-login", json={"email": settings.demo_teacher_email}
+    )
+    assert seeded.status_code == 200
+
+
+def test_demo_login_disabled_outside_demo_auth_mode(client, monkeypatch):
+    monkeypatch.setattr(settings, "auth_mode", "supabase")
+    response = client.post(
+        "/api/auth/demo-login", json={"email": settings.demo_teacher_email}
+    )
+    assert response.status_code == 403
+
+
 def test_meta_contains_model_and_genai(client, auth_headers):
     response = client.get("/api/meta", headers=auth_headers)
     assert response.status_code == 200

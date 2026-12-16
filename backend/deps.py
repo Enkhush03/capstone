@@ -36,4 +36,6 @@ async def current_user(
     profile = db.get_profile(payload["sub"])
     if profile is None:
         raise HTTPException(status_code=401, detail="Хэрэглэгч олдсонгүй.")
+    # Нууц үгийн hash-ыг route-ууд руу дамжуулахгүй (defense in depth).
+    profile.pop("password_hash", None)
     return profile
