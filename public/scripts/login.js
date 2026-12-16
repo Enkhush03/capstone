@@ -13,8 +13,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const form = document.getElementById("login-form");
   const emailInput = document.getElementById("email");
+  const nameInput = document.getElementById("teacher-name");
   const button = document.getElementById("login-btn");
   const errorBox = document.getElementById("login-error");
+
+  // Өмнө нь бичсэн нэрийг санана (зөвхөн энэ хөтөч дээр).
+  if (nameInput) nameInput.value = ES.getDisplayName();
 
   async function login(email) {
     errorBox.textContent = "";
@@ -23,6 +27,7 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const data = await ES.api.post("/api/auth/demo-login", { email });
       ES.saveSession(data.access_token, data.user);
+      ES.setDisplayName(nameInput ? nameInput.value : "");
       window.location.replace("/pages/dashboard.html");
     } catch (error) {
       errorBox.textContent = error.message;

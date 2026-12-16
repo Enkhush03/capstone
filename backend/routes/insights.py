@@ -13,9 +13,45 @@ from backend.schemas import PredictRequest
 from backend.services import db
 from backend.utils.security import check_rate_limit
 from config import settings
+from ml.feature_engineering import FEATURE_COLUMNS, FEATURE_LABELS_MN
 from ml.predict import ModelNotReadyError, prediction_service
 
 router = APIRouter(prefix="/api", tags=["insights"])
+
+# Таамаглалын form-ы бүлгүүд. FEATURE_COLUMNS-ийн бүх шинжийг хамарна.
+PREDICT_GROUPS = [
+    {
+        "title": "Ерөнхий идэвх",
+        "hint": "Эхний 28 хоногийн нийт идэвх, өдрийн хуваарилалт.",
+        "keys": ["total_clicks", "active_days", "inactive_days",
+                 "mean_daily_clicks", "max_daily_clicks", "click_std"],
+    },
+    {
+        "title": "Долоо хоногийн идэвх",
+        "hint": "Долоо хоног тус бүрийн үйлдэл ба чиг хандлага. Сөрөг утга = буурсан.",
+        "keys": ["week_1_clicks", "week_2_clicks", "week_3_clicks", "week_4_clicks",
+                 "click_trend_w1_w2", "click_trend_w3_w4", "week34_vs_week12",
+                 "activity_decline_ratio"],
+    },
+    {
+        "title": "Сүүлийн 14 хоног",
+        "hint": "Сүүлийн хоёр долоо хоногийн идэвх, завсарлага.",
+        "keys": ["active_days_last14", "inactive_last14", "last_activity_day",
+                 "days_since_last_activity", "max_gap_days", "click_trend_slope"],
+    },
+    {
+        "title": "Үнэлгээ",
+        "hint": "28 хоногт дуусах/илгээсэн үнэлгээ, оноо, хоцролт.",
+        "keys": ["n_due_28", "n_submitted_28", "missed_28", "submit_rate_28",
+                 "avg_score_28", "min_score_28", "weighted_score_28",
+                 "late_days_mean", "has_score"],
+    },
+    {
+        "title": "Сургалтын ачаалал",
+        "hint": "Кредит ба өмнөх оролдлогын тоо.",
+        "keys": ["studied_credits", "num_of_prev_attempts"],
+    },
+]
 
 
 def _model_block() -> dict:
@@ -97,6 +133,32 @@ def insights(
     result["risk"] = risk
     result["weekly_activity"] = student["weekly_activity"]
     return result
+
+
+@router.get("/predict/defaults")
+def predict_defaults(user: dict = Depends(current_user)) -> dict:
+    """
+    Багшийн гараар оруулах form-д зориулсан шинжүүд:
+    монгол нэршил, сургалтын медиан (анхны утга) болон бүлэглэл.
+    """
+    defaults = prediction_service.defaults
+    return {
+        "available": prediction_service.ready,
+        "features": [
+            {
+                "key": key,
+                "label_mn": FEATURE_LABELS_MN.get(key, key),
+                "default": defaults.get(key, 0.0),
+            }
+            for key in FEATURE_COLUMNS
+        ],
+        "groups": PREDICT_GROUPS,
+        "risk_cutoffs": dict(zip(("moderate_at", "high_at"), settings.risk_cutoffs())),
+        "note": (
+            "Утгууд нь сурагчийн эхний 28 хоногийн нэгтгэсэн үзүүлэлт байна. "
+            "Оноо нь статистик дохио, онош биш."
+        ),
+    }
 
 
 @router.post("/predict")

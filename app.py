@@ -123,6 +123,7 @@ def health() -> dict:
 app.include_router(auth.router)
 app.include_router(dashboard.router)
 app.include_router(students.router)
+app.include_router(students.courses_router)
 app.include_router(insights.router)
 app.include_router(assistant.router)
 app.include_router(interventions.router)

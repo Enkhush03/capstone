@@ -64,9 +64,14 @@ document.addEventListener("DOMContentLoaded", async () => {
   function addMessage(role, content, extra = {}) {
     const item = { role, content, ...extra };
     messages.push(item);
+    const index = messages.length - 1;
     const node = document.createElement("div");
     node.className = `chat-msg ${role}`;
-    const who = role === "user" ? (ES.getUser()?.full_name || "Багш") : "EarlySense AI";
+    node.dataset.idx = String(index);
+    const who = role === "user" ? ES.displayName(ES.getUser()) : "EarlySense AI";
+    const hasSuggestions = role === "assistant" && Array.isArray(extra.suggestions) && extra.suggestions.length > 0;
+    // Өмнөх хариултын саналуудыг хасч, зөвхөн хамгийн сүүлийнхийг үлдээнэ.
+    if (hasSuggestions) chatBox.querySelectorAll(".chat-suggest").forEach((n) => n.remove());
     node.innerHTML = `
       <span class="avatar ${role === "assistant" ? "sage" : ""}">${role === "assistant" ? '<i data-lucide="sparkles" style="width:15px;height:15px"></i>' : ES.escapeHtml(ES.initials(who))}</span>
       <div style="min-width:0">
@@ -82,14 +87,101 @@ document.addEventListener("DOMContentLoaded", async () => {
             ${extra.mode === "live" ? "GenAI" : "Дүрэмд суурилсан"}
           </span>` : ""}
           ${extra.flag ? `<span class="badge badge-neutral" style="padding:2px 7px;font-size:9.5px">${ES.escapeHtml(extra.flag)}</span>` : ""}
+          ${extra.sources && extra.sources.length ? `<span class="badge badge-neutral" style="padding:2px 7px;font-size:9.5px" title="${ES.escapeHtml(extra.sources.join(", "))}">
+            <i data-lucide="book-open" class="icon"></i>${extra.sources.length} эх сурвалж
+          </span>` : ""}
         </div>
         ${extra.disclosure ? `<p class="hint" style="margin-top:5px;max-width:60ch">${ES.escapeHtml(extra.disclosure)}</p>` : ""}
+        ${role === "assistant" && !extra.intro ? `<div class="chat-actions">
+          <button class="chat-action" type="button" data-act="copy" aria-label="Хариултыг хуулах"><i data-lucide="copy" class="icon"></i>Хуулах</button>
+          <button class="chat-action" type="button" data-act="note" aria-label="Тэмдэглэлд хадгалах"><i data-lucide="notebook-pen" class="icon"></i>Тэмдэглэлд</button>
+          <button class="chat-action" type="button" data-act="regen" aria-label="Хариултыг дахин үүсгэх"><i data-lucide="refresh-cw" class="icon"></i>Дахин</button>
+        </div>` : ""}
+        ${hasSuggestions ? `<div class="chat-suggest">
+          <span class="chat-suggest-label">Дараагийн алхам</span>
+          <div class="chips">${extra.suggestions.map((s) => `<button class="starter" type="button" data-suggest="${ES.escapeHtml(s)}">${ES.escapeHtml(s)}</button>`).join("")}</div>
+        </div>` : ""}
       </div>`;
     chatBox.appendChild(node);
     if (window.lucide) window.lucide.createIcons({ nodes: [node] });
     chatBox.scrollTop = chatBox.scrollHeight;
     return node;
   }
+
+  /** Clipboard API боломжгүй үед ажиллах нөөц арга. */
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand("copy");
+      area.remove();
+    }
+  }
+
+  function markActionDone(button, label) {
+    button.disabled = true;
+    button.classList.add("done");
+    button.innerHTML = `<i data-lucide="check" class="icon"></i>${ES.escapeHtml(label)}`;
+    if (window.lucide) window.lucide.createIcons({ nodes: [button] });
+  }
+
+  async function saveNote(message, button) {
+    if (!studentId) return;
+    const note = `[AI туслах] ${message.content}`.slice(0, 3900);
+    button.disabled = true;
+    try {
+      await ES.api.post(`/api/students/${encodeURIComponent(studentId)}/notes`, { note });
+      markActionDone(button, "Хадгалсан");
+      ES.toast("AI хариулт сурагчийн тэмдэглэлд хадгалагдлаа.", "success");
+    } catch (error) {
+      button.disabled = false;
+      ES.toast(error.message, "error");
+    }
+  }
+
+  function regenerate(node, message) {
+    if (sending) return;
+    const index = Number(node.dataset.idx);
+    if (index !== messages.length - 1) {
+      ES.toast("Зөвхөн сүүлийн хариултыг дахин үүсгэнэ.", "info");
+      return;
+    }
+    if (!message.source) return;
+    const source = message.source;
+    messages = messages.slice(0, index);
+    node.remove();
+    send(source, { echo: false });
+  }
+
+  chatBox.addEventListener("click", (event) => {
+    const suggestion = event.target.closest("[data-suggest]");
+    if (suggestion) {
+      send(suggestion.dataset.suggest);
+      return;
+    }
+    const button = event.target.closest("[data-act]");
+    if (!button) return;
+    const node = button.closest(".chat-msg");
+    const message = node ? messages[Number(node.dataset.idx)] : null;
+    if (!message) return;
+    if (button.dataset.act === "copy") {
+      copyText(message.content)
+        .then(() => ES.toast("Хариулт хуулагдлаа.", "success"))
+        .catch(() => ES.toast("Хуулж чадсангүй.", "error"));
+    } else if (button.dataset.act === "note") {
+      saveNote(message, button);
+    } else if (button.dataset.act === "regen") {
+      regenerate(node, message);
+    }
+  });
 
   function typingNode() {
     const node = document.createElement("div");
@@ -226,15 +318,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  async function send(message) {
+  async function send(message, { echo = true } = {}) {
     if (sending || !student) return;
     const text = String(message || "").trim();
     if (!text) return;
     sending = true;
     sendBtn.disabled = true;
-    input.value = "";
-    input.style.height = "auto";
-    addMessage("user", text);
+    if (echo) {
+      input.value = "";
+      input.style.height = "auto";
+      addMessage("user", text);
+    }
     const history = messages
       .filter((m) => (m.role === "user" || m.role === "assistant") && !m.intro)
       .slice(0, -1)
@@ -260,13 +354,19 @@ document.addEventListener("DOMContentLoaded", async () => {
         mode: data.mode,
         flag: typeLabel,
         disclosure: data.disclosure,
+        suggestions: data.suggestions || [],
+        sources: data.sources || [],
+        source: text,
       });
       if (data.safety && data.safety.flags && data.safety.flags.length) {
         ES.toast("AI хариултад багш шалгах шаардлагатай хэллэг илэрлээ.", "error");
       }
     } catch (error) {
       removeTyping();
-      addMessage("assistant", `Алдаа гарлаа: ${error.message}\n\nДахин оролдоно уу.`, { flag: "Алдаа" });
+      addMessage("assistant", `Алдаа гарлаа: ${error.message}\n\n«Дахин» товчоор дахин оролдоно уу.`, {
+        flag: "Алдаа",
+        source: text,
+      });
       ES.toast(error.message, "error");
     } finally {
       sending = false;

@@ -122,6 +122,76 @@ def test_student_notes_create(client, auth_headers, first_student):
     assert any("API QA" in (n.get("note") or "") for n in notes)
 
 
+def test_student_create_update_and_duplicate_code(client, auth_headers):
+    """Багш гараар сурагч нэмж, мэдээллийг нь шинэчилнэ (UI-ийн modal-ууд)."""
+    courses = client.get("/api/courses", headers=auth_headers)
+    assert courses.status_code == 200
+    course_id = courses.json()["items"][0]["id"]
+
+    payload = {
+        "student_code": "QA-MANUAL-001",
+        "full_name": "Сарнай Бат-Эрдэнэ",
+        "course_id": course_id,
+        "enrollment_date": "2026-02-01",
+    }
+    created = client.post("/api/students", headers=auth_headers, json=payload)
+    assert created.status_code == 201, created.text
+    student = created.json()["student"]
+    assert student["data_source"] == "manual"
+    assert student["full_name"] == "Сарнай Бат-Эрдэнэ"
+
+    duplicate = client.post("/api/students", headers=auth_headers, json=payload)
+    assert duplicate.status_code == 409
+
+    patched = client.patch(
+        f"/api/students/{student['id']}",
+        headers=auth_headers,
+        json={"full_name": "Сарнай Б.Э.", "enrollment_date": ""},
+    )
+    assert patched.status_code == 200
+    updated = patched.json()["student"]
+    assert updated["full_name"] == "Сарнай Б.Э."
+    assert updated["enrollment_date"] is None
+
+    profile = client.get(f"/api/students/{student['id']}", headers=auth_headers)
+    assert profile.status_code == 200
+    assert profile.json()["data_source"] == "manual"
+
+    # Бусад тест 72 демо сурагч гэж тооцдог тул гараар нэмсэн мөрийг цэвэрлэнэ.
+    from backend.services import db
+
+    with db.connect() as conn:
+        conn.execute("DELETE FROM students WHERE id = ?", (student["id"],))
+
+
+def test_student_create_rejects_unknown_course(client, auth_headers):
+    response = client.post(
+        "/api/students",
+        headers=auth_headers,
+        json={
+            "student_code": "QA-BAD-COURSE",
+            "full_name": "Тест Сурагч",
+            "course_id": "course-does-not-exist",
+        },
+    )
+    assert response.status_code == 404
+
+
+def test_predict_defaults_expose_features_and_groups(client, auth_headers):
+    """Таамаглах form нь шинжүүд, монгол нэршил, бүлэглэлийг API-аас авна."""
+    response = client.get("/api/predict/defaults", headers=auth_headers)
+    assert response.status_code == 200
+    body = response.json()
+    keys = [f["key"] for f in body["features"]]
+    assert len(keys) == 31
+    assert len(set(keys)) == 31
+    assert all(f["label_mn"] for f in body["features"])
+
+    grouped = [key for group in body["groups"] for key in group["keys"]]
+    assert set(grouped) == set(keys), "Бүлэг бүр form-ын бүх шинжийг хамарна"
+    assert "moderate_at" in body["risk_cutoffs"]
+
+
 def test_insights_model_and_student(client, auth_headers, first_student):
     model_only = client.get("/api/insights", headers=auth_headers)
     assert model_only.status_code == 200
@@ -290,6 +360,7 @@ def test_static_frontend_served(client):
         "dashboard.html",
         "students.html",
         "student.html",
+        "predict.html",
         "insights.html",
         "assistant.html",
         "interventions.html",

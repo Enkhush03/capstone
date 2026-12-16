@@ -62,6 +62,44 @@ class NoteCreate(BaseModel):
     note: str = Field(min_length=2, max_length=4000)
 
 
+class StudentCreate(BaseModel):
+    """Багш шинэ сурагч нэмэхэд шаардагдах талбарууд."""
+
+    student_code: str = Field(min_length=2, max_length=40, pattern=r"^[A-Za-z0-9_.-]+$")
+    full_name: str = Field(min_length=2, max_length=120)
+    course_id: str = Field(min_length=1, max_length=120)
+    enrollment_date: str | None = Field(default=None, max_length=40)
+
+    @field_validator("student_code", "full_name")
+    @classmethod
+    def strip_required(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Утга хоосон байна.")
+        return cleaned
+
+
+class StudentUpdate(BaseModel):
+    """Сурагчийн мэдээллийг хэсэгчлэн шинэчлэх (None = өөрчлөхгүй)."""
+
+    student_code: str | None = Field(
+        default=None, min_length=2, max_length=40, pattern=r"^[A-Za-z0-9_.-]+$"
+    )
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    course_id: str | None = Field(default=None, min_length=1, max_length=120)
+    enrollment_date: str | None = Field(default=None, max_length=40)
+
+    @field_validator("student_code", "full_name")
+    @classmethod
+    def strip_optional(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Утга хоосон байна.")
+        return cleaned
+
+
 class ProfileUpdate(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     language: Literal["mn", "en"] = "mn"

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Эрсдэл таамаглах — EarlySense</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles/tokens.css">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link rel="stylesheet" href="/styles/layout.css">
+  <link rel="stylesheet" href="/styles/components.css">
+  <link rel="stylesheet" href="/styles/pages.css">
+</head>
+<body>
+  <div id="app" data-page="predict">
+    <div id="page-content">
+      <header class="page-head predict-head">
+        <div>
+          <span class="eyebrow">Эхний 28 хоногийн цонх</span>
+          <h1 class="page-title">Эрсдэл таамаглах</h1>
+          <p class="page-subtitle">Сурагчийн үзүүлэлтийг оруулбал загвар эрсдэлийн оноог тооцно. Багшийн дүгнэлтийг орлохгүй.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn btn-ghost" id="fill-defaults" type="button">
+            <i data-lucide="rotate-ccw" class="icon"></i>Медианаар дүүргэх
+          </button>
+          <button class="btn btn-primary" id="predict-btn" type="submit" form="predict-form">
+            <i data-lucide="gauge" class="icon"></i>Эрсдэл тооцох
+          </button>
+        </div>
+      </header>
+
+      <div class="predict-layout">
+        <form id="predict-form" class="stack" novalidate>
+          <div id="feature-sections">
+            <div class="card">
+              <div class="loading-block" role="status">
+                <div class="loading-row"><span class="spinner dark"></span>Үзүүлэлтүүд ачаалж байна…</div>
+                <div class="skeleton" style="height:70px"></div>
+                <div class="skeleton" style="height:180px"></div>
+              </div>
+            </div>
+          </div>
+          <p class="method-note">
+            Бүх талбар тоо. «Сөрөг утга = буурсан» гэсэн чиг хандлагын талбарууд сөрөг байж болно.
+          </p>
+          <p class="error-text" id="predict-error" role="alert" aria-live="polite"></p>
+        </form>
+
+        <aside class="predict-aside">
+          <article class="card predict-result" id="predict-result" aria-live="polite">
+            <div class="empty">
+              <span class="empty-icon"><i data-lucide="gauge" class="icon"></i></span>
+              <p class="empty-title">Оноо хараахан алга</p>
+              <p class="empty-text">Үзүүлэлтээ оруулаад «Эрсдэл тооцох» дарна уу.</p>
+            </div>
+          </article>
+
+          <article class="card">
+            <h2 class="card-title">Хэрхэн ажилладаг вэ?</h2>
+            <ul class="predict-help text-sm soft">
+              <li>Оролт нь сурагчийн <strong>эхний 28 хоногийн</strong> идэвх, үнэлгээний нэгтгэл.</li>
+              <li>Хоосон талбарыг сургалтын медиан утгаар бөглөнө.</li>
+              <li>Оноо нь статистик дохио — онош, шалтгаан биш.</li>
+              <li>Эцсийн шийдвэрийг багш нэмэлт мэдээлэлтэй хамт гаргана.</li>
+            </ul>
+            <p class="method-note mt-4" id="model-foot">Загварын мэдээлэл ачаалж байна…</p>
+          </article>
+        </aside>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/vendor/lucide.min.js" defer></script>
+  <script src="/scripts/api.js" defer></script>
+  <script src="/scripts/app.js" defer></script>
+  <script src="/scripts/predict.js" defer></script>
+</body>
+</html>

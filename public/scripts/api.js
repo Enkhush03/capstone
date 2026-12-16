@@ -7,6 +7,7 @@
 const ES = (() => {
   const TOKEN_KEY = "earlysense_token";
   const USER_KEY = "earlysense_user";
+  const NAME_KEY = "earlysense_display_name";
 
   class ApiError extends Error {
     constructor(message, status) {
@@ -38,6 +39,29 @@ const ES = (() => {
   function clearSession() {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
+  }
+
+  /**
+   * Багш нэвтрэхдээ бичсэн нэр. Зөвхөн тухайн хөтөч дээр хадгалагдана
+   * (сервер дээрх профайлын full_name-ыг өөрчлөхгүй).
+   */
+  function getDisplayName() {
+    return (localStorage.getItem(NAME_KEY) || "").trim();
+  }
+
+  function setDisplayName(name) {
+    const value = String(name || "").trim().slice(0, 60);
+    if (value) localStorage.setItem(NAME_KEY, value);
+    else localStorage.removeItem(NAME_KEY);
+  }
+
+  /** UI-д харуулах нэр: багшийн бичсэн нэр → серверийн full_name. */
+  function displayName(user) {
+    return getDisplayName() || (user && user.full_name) || "Багш";
+  }
+
+  function firstName(user) {
+    return String(displayName(user)).split(/\s+/)[0];
   }
 
   function logout() {
@@ -299,6 +323,7 @@ const ES = (() => {
 
   return {
     ApiError, api, getToken, getUser, saveSession, clearSession, logout, requireAuth,
+    getDisplayName, setDisplayName, displayName, firstName,
     escapeHtml, formatNumber, formatPercent, formatDate, daysAgo, initials,
     riskPill, statusPill, activityOnlyTag, riskLabel: (c) => RISK_LABELS[c] || "—",
     statusLabel: (s) => STATUS_LABELS[s] || "—",

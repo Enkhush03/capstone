@@ -82,6 +82,48 @@
     </div>
   </div>
 
+  <!-- Сурагчийн мэдээлэл засах modal -->
+  <div class="modal-backdrop" id="student-edit-modal" role="dialog" aria-modal="true" aria-labelledby="student-edit-title">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title" id="student-edit-title">Сурагчийн мэдээлэл засах</h2>
+          <p class="modal-sub" id="student-edit-sub">Код нь системд давтагдахгүй байх ёстой.</p>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="Хаах"><i data-lucide="x" class="icon"></i></button>
+      </div>
+      <form id="student-edit-form" class="stack-sm" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label class="label" for="se-name">Овог нэр</label>
+            <input class="input" id="se-name" maxlength="120" required>
+          </div>
+          <div class="field">
+            <label class="label" for="se-code">Сурагчийн код</label>
+            <input class="input" id="se-code" maxlength="40" required pattern="[A-Za-z0-9_.\-]+">
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label class="label" for="se-course">Хичээл</label>
+            <select class="select" id="se-course" required></select>
+          </div>
+          <div class="field">
+            <label class="label" for="se-date">Элссэн огноо</label>
+            <input class="input" id="se-date" type="text" maxlength="40" placeholder="2026-02-01">
+          </div>
+        </div>
+        <p class="error-text" id="se-error" role="alert" aria-live="polite"></p>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" type="button" data-close-modal>Болих</button>
+          <button class="btn btn-primary" type="submit" id="se-submit">
+            <i data-lucide="save" class="icon"></i>Хадгалах
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="/assets/vendor/chart.umd.min.js" defer></script>
   <script src="/assets/vendor/lucide.min.js" defer></script>
   <script src="/scripts/api.js" defer></script>

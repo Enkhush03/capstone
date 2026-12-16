@@ -20,6 +20,7 @@ import httpx
 from config import settings
 from genai.retriever import retrieve
 from genai.prompts import (
+    CAPABILITY_SUGGESTIONS,
     SYSTEM_PROMPT,
     build_prompt,
     detect_capability,
@@ -31,6 +32,14 @@ from genai.prompts import (
 
 CACHE_TTL_SECONDS = 3600
 CACHE_MAX_ENTRIES = 256
+
+
+def _percent(value: object) -> str:
+    """0–1 магадлалыг багшид ойлгомжтой хувь болгоно."""
+    try:
+        return f"{round(float(value) * 100)}%"
+    except (TypeError, ValueError):
+        return "тооцоогүй"
 
 
 class GenAIError(RuntimeError):
@@ -63,33 +72,48 @@ class OfflineAssistant:
         weekly = context.get("weekly", [])
         assessment = context.get("assessment", {})
         features = context.get("top_features", [])
-        score = risk.get("score")
+        score = _percent(risk.get("score"))
         category = risk.get("category_mn", "тодорхойгүй")
-        clicks = [w.get("үйлдэл", 0) for w in weekly]
-        active = [w.get("идэвхтэй өдөр", 0) for w in weekly]
-        trend = ""
-        if len(clicks) >= 2:
-            if clicks[-1] < clicks[0]:
-                trend = "Долоо хоногуудын хооронд идэвх буурах чиглэл ажиглагдсан."
-            elif clicks[-1] > clicks[0]:
-                trend = "Долоо хоногуудын хооронд идэвх өсөх чиглэл ажиглагдсан."
-            else:
-                trend = "Идэвхийн түвшин харьцангуй тогтвортой байсан."
+        clicks = [int(w.get("үйлдэл") or 0) for w in weekly]
+        active = [int(w.get("идэвхтэй өдөр") or 0) for w in weekly]
+        due = int(assessment.get("дуусах") or 0)
+        submitted = int(assessment.get("илгээсэн") or 0)
+        missed = max(0, due - submitted)
+        avg_score = assessment.get("дундаж оноо")
+        last = weekly[-1] if weekly else {}
+
+        if len(clicks) >= 2 and clicks[0] != clicks[-1]:
+            direction = "буурсан" if clicks[-1] < clicks[0] else "өссөн"
+            trend = (
+                f"Долоо хоногуудын хооронд идэвх {direction} "
+                f"({clicks[0]} → {clicks[-1]} үйлдэл)."
+            )
+        elif clicks:
+            trend = "Идэвхийн түвшин харьцангуй тогтвортой байсан."
+        else:
+            trend = "Харьцуулах долоо хоногийн идэвх бүртгэгдээгүй."
+
+        assessment_line = f"- Үнэлгээ: {due}-ээс {submitted} илгээсэн"
+        if missed:
+            assessment_line += f", {missed} хоцорсон"
+        if avg_score is not None:
+            try:
+                assessment_line += f"; дундаж оноо {round(float(avg_score), 2)}"
+            except (TypeError, ValueError):
+                pass
+        assessment_line += "."
 
         # Контекстээс бодит тоонуудыг гаргаж, давтагдахгүй.
         lines = [
             "**Товч дүгнэлт**",
             f"{student} сурагчийн эхний 28 хоногийн өгөгдлөөр загвар "
-            f"{'өндөр' if category == 'өндөр' else 'дунд' if category == 'дунд' else 'бага'} "
-            f"эрсдэлийн дохио ({score}) илрүүлсэн. Энэ нь онош биш, "
+            f"**{category}** эрсдэлийн дохио ({score}) илрүүлсэн. Энэ нь онош биш, "
             "багшийн нэмэлт анхаарал шаардаж болзошгүй дохио юм.",
             "",
             "**Ажиглагдсан зүйл**",
-            f"- Сүүлийн 4 долоо хоногийн үйлдэл: {', '.join(str(c) for c in clicks)}.",
-            f"- Идэвхтэй өдрүүд: {', '.join(str(a) for a in active)}.",
-            f"- Үнэлгээ: {assessment.get('дуусах', 0)}-ээс "
-            f"{assessment.get('илгээсэн', 0)} илгээсэн; дундаж оноо "
-            f"{assessment.get('дундаж оноо', 0)}.",
+            f"- Сүүлийн 4 долоо хоногийн үйлдэл: {', '.join(str(c) for c in clicks) or '—'}.",
+            f"- Идэвхтэй өдрүүд: {', '.join(str(a) for a in active) or '—'}.",
+            assessment_line,
             f"- {trend}",
             "- Гэр бүл, эрүүл мэнд, сэтгэцийн байдлын талаарх мэдээлэл "
             "контекстэд байхгүй тул таамаглахгүй; багш ярилцлагаар тодруулна.",
@@ -107,22 +131,36 @@ class OfflineAssistant:
             lines += [
                 "Сурагчтай холбоо тогтоох богино мессеж:",
                 "",
-                f"«Сайн байна уу, {student}. Таны сүүлийн үеийн суралцах "
-                "идэвхэд өөрчлөлт ажиглагдсан тул тантай ярилцахыг хүсэж байна. "
-                "Асуудал гарсан бол хамтдаа шийдэх арга хайж, шаардлагатай "
-                "дэмжлэгийг санал болгоход бэлэн байна. Хэзээ тохиромжтой вэ?»",
+                "«Сайн байна уу. Таны сүүлийн үеийн суралцах идэвхэд өөрчлөлт "
+                "ажиглагдсан тул тантай ярилцахыг хүсэж байна. Асуудал гарсан бол "
+                "хамтдаа шийдэх арга хайж, шаардлагатай дэмжлэгийг санал болгоход "
+                "бэлэн байна. Хэзээ тохиромжтой вэ?»",
                 "",
-                "Илгээхээс өмнө багш та өөрөө нөхцөл байдлыг шалгаж, засна уу.",
+                "Хүлээн авагчийн нэрийг багш нэмж, илгээхээс өмнө нөхцөл "
+                "байдлыг шалгаж засна уу.",
             ]
         elif capability == "draft_email":
+            week_info = (
+                "Сүүлийн 4 долоо хоногт бүртгэгдсэн үйлдэл: "
+                f"{', '.join(str(c) for c in clicks)}. "
+                if clicks else ""
+            )
+            eval_info = (
+                f"{due}-ээс {submitted} үнэлгээ илгээсэн."
+                if due else "Үнэлгээний мэдээлэл хараахан бүртгэгдээгүй."
+            )
             lines += [
                 "Эцэг эх/асран хамгаалагчид зориулсан имэйл:",
                 "",
                 "«Эрхэм хүндэт эцэг эх/асран хамгаалагч аа,",
-                f"{student} сурагчийн суралцах идэвхийн талаар хамтдаа ярилцахыг "
-                "хүсэж байна. Сүүлийн үеийн идэвх, үнэлгээний мэдээллийг харгалзан "
-                "тантай уулзаж, дэмжлэг үзүүлэх аргаа тодорхойлохыг хүсэж байна. "
-                "Тохиромжтой цагаа мэдэгдэнэ үү. Хүндэтгэсэн, багш.»",
+                "",
+                "Таны хүүхдийн суралцах идэвхийн талаар хамтдаа ярилцахыг "
+                f"хүсэж байна. {week_info}{eval_info}",
+                "",
+                "Тантай уулзаж, хүүхдэд үзүүлэх дэмжлэгийн аргаа хамт "
+                "тодорхойлохыг хүсэж байна. Тохиромжтой цагаа мэдэгдэнэ үү.",
+                "",
+                "Хүндэтгэсэн, багш.»",
                 "",
                 "Илгээхээс өмнө багш та агуулгыг нягтална уу.",
             ]
@@ -135,14 +173,26 @@ class OfflineAssistant:
                 "4. Платформ ашиглахад техникийн саад гарсан уу?",
                 "5. Дараагийн 2 долоо хоногт юунд анхаарахыг хүсэж байна?",
             ]
+            if missed:
+                lines.append(
+                    f"6. Хоцорсон {missed} үнэлгээний талаар ярилцахад "
+                    "тохиромжтой юу, ямар саад гарсан бэ?"
+                )
         elif capability == "intervention_plan":
+            steps = ["10–15 минутын нэг удаагийн ярилцлага товлох."]
+            if missed:
+                steps.append(f"Хоцорсон {missed} үнэлгээний шалтгааныг хамт тодруулах.")
+            else:
+                steps.append("Одоогийн идэвхийг хадгалах жижиг, хүрэх боломжтой зорилт тогтоох.")
+            if "буурсан" in trend:
+                steps.append("Идэвх буурсан долоо хоногийн ачаалал, цагийн зохион байгуулалтыг ярилцах.")
+            else:
+                steps.append("Платформд долоо хоногт 2 удаа орох сануулга тохируулах.")
+            steps.append("7 хоногийн дараа ахицыг товч үнэлэх.")
+            steps.append("2 долоо хоногийн дараа дахин уулзаж, үр дүнг хамт хянах.")
+            lines += ["Боломжит дэмжлэгийн төлөвлөгөө:"]
+            lines += [f"{i}. {s}" for i, s in enumerate(steps[:5], start=1)]
             lines += [
-                "Боломжит дэмжлэгийн төлөвлөгөө:",
-                "1. 10–15 минутын нэг удаагийн ярилцлага товлох.",
-                "2. Хоцорсон үнэлгээний шалтгааныг хамт тодруулах.",
-                "3. 7 хоногийн жижиг, хүрэх боломжтой зорилт тогтоох.",
-                "4. Платформд долоо хоногт 2 удаа орох сануулга тохируулах.",
-                "5. 2 долоо хоногийн дараа ахицыг хамт үнэлэх.",
                 "",
                 "Эцсийн шийдвэр, төлөвлөгөөг багш та өөрөө батална уу.",
             ]
@@ -150,13 +200,20 @@ class OfflineAssistant:
             lines += [
                 "Follow-up мессеж:",
                 "",
-                f"«Сайн байна уу, {student}. Өмнөх ярилцлагын дараа таны "
-                "суралцах идэвх хэр байгааг сонирхож байна. Хийсэн зүйл, "
-                "тулгарсан бэрхшээлээ хуваалцаж болно. Би танд дэмжлэг "
-                "үзүүлэхэд бэлэн байна.»",
+                "«Сайн байна уу. Өмнөх ярилцлагын дараа таны суралцах идэвх "
+                "хэр байгааг сонирхож байна. Хийсэн зүйл, тулгарсан бэрхшээлээ "
+                "хуваалцаж болно. Би танд дэмжлэг үзүүлэхэд бэлэн байна.»",
+                "",
+                "Хүлээн авагчийн нэрийг багш нэмж, илгээхээс өмнө засна уу.",
             ]
         elif capability == "summarize_activity":
             lines += [
+                (
+                    f"Сүүлийн долоо хоногт {last.get('үйлдэл', 0)} үйлдэл, "
+                    f"{last.get('идэвхтэй өдөр', 0)} идэвхтэй өдөр бүртгэгдсэн."
+                    if last else "Долоо хоногийн идэвх бүртгэгдээгүй."
+                ),
+                "",
                 "Дээрх тоо нь зөвхөн 28 хоногийн бүртгэгдсэн идэвхийн "
                 "хураангуй. Гэр бүл, эрүүл мэнд, санхүү зэрэг шалтгааныг "
                 "өгөгдөл харуулахгүй. Багш ярилцлагаар тодруулна.",
@@ -168,6 +225,11 @@ class OfflineAssistant:
                 "цагийн зохион байгуулалт, техникийн саад гэсэн чиглэлээр "
                 "тохирох дэмжлэгийг санал болгоно.",
             ]
+            if missed:
+                lines.append(
+                    f"Хоцорсон {missed} үнэлгээг нөхөх боломж, хугацааны "
+                    "талаар тодруулна."
+                )
         lines += [
             "",
             "**Анхаарах зүйл**",
@@ -187,11 +249,14 @@ class AssistantService:
 
     @property
     def provider(self) -> str:
+        # Сонгосон провайдерын түлхүүр байхгүй бол нөгөөд шилжинэ.
         if settings.genai_provider == "openai" and settings.openai_api_key:
             return "openai"
         if settings.genai_provider == "gemini" and settings.gemini_api_key:
             return "gemini"
-        if settings.genai_provider == "openai" and settings.openai_api_key:
+        if settings.gemini_api_key:
+            return "gemini"
+        if settings.openai_api_key:
             return "openai"
         return "offline"
 
@@ -339,6 +404,7 @@ class AssistantService:
             ),
             "safety": safety,
             "structure_score": structure_hits,
+            "suggestions": CAPABILITY_SUGGESTIONS.get(capability, []),
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "context_used": context,
             "sources": sorted({k["source"] for k in knowledge}),

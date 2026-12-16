@@ -85,6 +85,8 @@ EarlySense нь:
 ### Нэвтрэх хуудас (`/index.html`)
 
 - Демо багшийн имэйлээр нэвтрэх (нууц үггүй, зөвхөн демо).
+- «Таны нэр» талбар (заавал биш) — dashboard-ийн мэндчилгээ болон topbar-т
+  ашиглагдана. Зөвхөн тухайн хөтчийн `localStorage`-д хадгалагдана.
 - `?demo=1` параметрээр шууд нэвтрэх — шүүгчид танилцуулахад тохиромжтой.
 - HMAC гарын үсэгтэй, 12 цагийн хугацаатай токен.
 
@@ -102,6 +104,9 @@ EarlySense нь:
 - Хуудаслалт (12/хуудас).
 - Sparkline, чиг хандлага, эрсдэлийн pill.
 - 28 хоногийн цонхны тодорхой тэмдэглэгээ.
+- **«Сурагч нэмэх»** modal: овог нэр, давтагдашгүй код, хичээл (dropdown),
+  элссэн огноо. Хадгалсны дараа шинэ профайл руу шилжинэ.
+  Гараар нэмсэн сурагч `data_source='manual'` гэж тэмдэглэгдэнэ.
 
 ### Сурагчийн профайл (`/pages/student.html?id=...`)
 
@@ -111,7 +116,23 @@ EarlySense нь:
 - Үнэлгээний явц (долоо хоног бүрээр).
 - Эрсдэлийн тайлбар (SHAP топ шинж).
 - Интервенцийн түүх, тэмдэглэл нэмэх.
+- **«Засах»** modal: нэр, код, хичээл, элссэн огноог шинэчилнэ
+  (`PATCH /api/students/{id}`).
+- Профайлаас шууд «Үзүүлэлт оруулах» — таамаглах хуудас тухайн сурагчийн
+  одоогийн үзүүлэлтээр урьдчилан бөглөгдөнө.
 - Моделийн хязгаарлалтын сануулга.
+
+### Эрсдэл таамаглах (`/pages/predict.html`)
+
+- 31 үзүүлэлтийг 5 бүлэгт (ерөнхий идэвх, долоо хоног, сүүлийн 14 хоног,
+  үнэлгээ, сургалтын ачаалал) хуваасан гараар оруулах form.
+- Анхны утга нь сургалтын **медиан** (`GET /api/predict/defaults`), нэг товчоор
+  бүгдийг медианаар дүүргэнэ.
+- Үр дүн: эрсдэлийн оноо (%), бүсийн pill, gauge, шийдвэрийн босго,
+  SHAP гол нөлөөлөгчид.
+- Үр дүнг сонгосон сурагчийн профайлд хадгалж, эрсдэлийн түүхэнд нэмнэ.
+- `?student_id=...` параметрээр тухайн сурагчийн үзүүлэлтээр урьдчилан
+  бөглөнө (профайлын «Үзүүлэлт оруулах» товчоос ирнэ).
 
 ### AI Insights (`/pages/insights.html?id=...`)
 
@@ -127,6 +148,12 @@ EarlySense нь:
 - Мессеж, имэйл, ярилцлагын асуулт, интервенцийн төлөвлөгөө, follow-up.
 - GenAI түлхүүр байхгүй бол **«Энэ нь GenAI биш»** гэсэн тодорхой banner.
 - Хариулт бүр дээр «Дүрэмд суурилсан» эсвэл «GenAI» гэсэн шошго.
+- Хариултыг **хуулах**, сурагчийн **тэмдэглэлд хадгалах**, **дахин үүсгэх**
+  товчтой.
+- Хариултын дараа **«Дараагийн алхам»** саналууд (дарахад шууд илгээгдэнэ).
+- Мэдлэгийн сангаас ашигласан эх сурвалжийн тоо хариултын мета мэдээлэлд харагдана.
+- Offline горимд ч оноог хувиар, үнэлгээний зөрүү, идэвхийн чиг хандлагыг
+  тооцсон хариулт, нөхцөл байдалд тохирсон төлөвлөгөө үүсгэнэ.
 
 ### Интервенцийн хяналт (`/pages/interventions.html`)
 
@@ -190,7 +217,7 @@ EarlySense нь:
 | DB (production) | PostgreSQL / Supabase | `database/schema.sql` бэлэн |
 | ML | scikit-learn, XGBoost, SHAP, joblib, pandas, numpy | Бодит сургалт |
 | GenAI | Gemini REST / OpenAI REST | Түлхүүргүй үед offline fallback |
-| Тест | pytest, FastAPI TestClient | 33 тест |
+| Тест | pytest, FastAPI TestClient | 50 тест |
 | Auth (демо) | HMAC-SHA256 токен | 12 цаг |
 | Auth (production) | Supabase Auth JWT | Загварчилсан |
 
@@ -216,7 +243,7 @@ flowchart LR
 ```text
 OULAD CSV
   → data_preprocessing (28 хоногийн цонх)
-  → feature_engineering (29 feature)
+  → feature_engineering (31 feature)
   → train_model (RF + XGBoost, threshold, SHAP)
   → models/*.joblib + model_metadata.json
   → demo_students.json (72 бодит сурагч)
@@ -250,13 +277,13 @@ capstone/
 ├── backend/
 │   ├── deps.py                # Bearer token → хэрэглэгч
 │   ├── schemas.py             # Pydantic оролтын схем
-│   ├── routes/                # auth, dashboard, students, insights,
-│   │                          # assistant, interventions, settings
+│   ├── routes/                # auth, dashboard, students (+courses),
+│   │                          # insights, assistant, interventions, settings
 │   ├── services/db.py         # SQLite schema + seed + query
 │   └── utils/security.py      # HMAC токен, rate limit
 ├── ml/
 │   ├── data_preprocessing.py  # 28 хоногийн цонх, leakage хяналт
-│   ├── feature_engineering.py # 29 feature
+│   ├── feature_engineering.py # 31 feature
 │   ├── train_model.py         # RF + XGBoost + threshold + SHAP
 │   ├── predict.py             # Thread-safe prediction service
 │   └── explainability.py      # SHAP top contributions
@@ -267,7 +294,8 @@ capstone/
 │   └── evaluation_cases.json
 ├── public/
 │   ├── index.html
-│   ├── pages/                 # 7 хуудас
+│   ├── pages/                 # 8 хуудас (dashboard, students, student,
+│   │                          # predict, ...)
 │   ├── scripts/               # api.js + хуудас бүрийн JS
 │   ├── styles/                # tokens, base, layout, components, pages
 │   └── assets/                # logo, favicon, vendor, reports
@@ -575,7 +603,7 @@ recall-ийг илүүд үздэг тул хуурамч дохио олон; �
 > Эрсдэлийн оноо нь **магадлал ч, онош ч биш**. Энэ нь зөвхөн анхаарал шаардаж
 > болзошгүй гэсэн статистик дохио.
 
-### 29 feature
+### 31 feature
 
 Гол бүлгүүд:
 
@@ -646,7 +674,48 @@ GEMINI_API_KEY=AIza...
 - Систем **offline, дүрэмд суурилсан** хариулт үүсгэнэ.
 - UI дээр шар banner: «GenAI API түлхүүр тохируулаагүй… энэ нь GenAI биш».
 - Хариулт бүр дээр «Дүрэмд суурилсан» шошго.
+- Offline хариулт нь зөвхөн контекст дахь бодит тоог ашиглана: эрсдэлийн оноог
+  хувиар, үнэлгээний илгээсэн/хоцорсон тоо, идэвхийн чиг хандлагыг харуулна.
+- Төлөвлөгөө, асуулт, имэйл нь тухайн сурагчийн хоцролт, чиг хандлагад
+  тохирсон байдлаар үүснэ (жишээ нь хоцорсон үнэлгээ байвал түүнийг нөхөх
+  алхам орно).
+- Загварын anonym код нь мессеж/имэйлийн хүлээн авагчийн нэр болж орохгүй.
 - Энэ нь GenAI-ийн үр дүн **биш** гэдгийг тайланд тодорхой бичсэн.
+
+### Сонгосон провайдерын түлхүүр байхгүй үед
+
+`GENAI_PROVIDER=gemini` гэж тохируулсан ч `GEMINI_API_KEY` байхгүй бол
+`OPENAI_API_KEY` байвал OpenAI руу автоматаар шилжинэ; аль нэг түлхүүр
+байхгүй бол offline горимд ажиллана.
+
+### Чат UI болон ажлын урсгал
+
+- Хариулт бүр дор **Хуулах / Тэмдэглэлд / Дахин** товч гарна:
+  - *Хуулах* — хариултыг clipboard руу хуулна.
+  - *Тэмдэглэлд* — хариултыг `[AI туслах]` гэсэн тэмдэглэгээтэйгээр
+    сурагчийн тэмдэглэлд (`POST /api/students/{id}/notes`) хадгална.
+  - *Дахин* — сүүлийн хариултыг ижил оролтоор дахин үүсгэнэ.
+- Хариултыг дараа нь `suggestions` талбараар ирсэн **дараагийн алхмын
+  санал** чипсээр үргэлжлүүлж болно.
+- Хариултын мета хэсэгт ашигласан мэдлэгийн сангийн эх сурвалжийн тоо,
+  түүхийг харгалзсан эсэх (`cached`), GenAI/дүрэмд суурилсан шошго харагдана.
+
+`POST /api/assistant/chat` хариултын бүтэц:
+
+```json
+{
+  "reply": "…",
+  "capability": "explain_prediction",
+  "provider": "offline-template",
+  "mode": "offline",
+  "disclosure": "…",
+  "safety": {"flags": [], "safe": true},
+  "structure_score": 5,
+  "suggestions": ["Аль үзүүлэлт эрсдэлийг хамгийн их нэмэгдүүлсэн бэ?"],
+  "sources": ["risk_interpretation.md"],
+  "cached": false
+}
+```
 
 ### 20 тохиолдлын үнэлгээ
 
@@ -697,12 +766,16 @@ python -m genai.evaluation
 | `GET` | `/api/dashboard` | KPI, график, анхааруулга |
 | `GET` | `/api/students` | Жагсаалт + хайлт/шүүлт/хуудаслалт |
 | `GET` | `/api/students/{id}` | Бүрэн профайл |
+| `POST` | `/api/students` | Шинэ сурагч нэмэх (`manual`) |
+| `PATCH` | `/api/students/{id}` | Сурагчийн мэдээлэл засах |
+| `GET` | `/api/courses` | Багшийн хичээлүүд (form dropdown) |
 | `GET` | `/api/students/{id}/activity` | Долоо хоногийн идэвх |
 | `GET` | `/api/students/{id}/risk` | Сүүлийн эрсдэл + SHAP |
 | `GET` | `/api/students/{id}/notes` | Тэмдэглэл |
 | `POST` | `/api/students/{id}/notes` | Тэмдэглэл нэмэх |
 | `GET` | `/api/insights?student_id=` | Загварын үнэлгээ + SHAP |
 | `POST` | `/api/predict` | Бодит загвараар таамаглах |
+| `GET` | `/api/predict/defaults` | Form-ын шинж, монгол нэршил, медиан |
 | `GET` | `/api/interventions` | Интервенцийн жагсаалт |
 | `POST` | `/api/interventions` | Интервенц үүсгэх |
 | `PATCH` | `/api/interventions/{id}` | Статус/үр дүн шинэчлэх |
@@ -727,6 +800,12 @@ curl -X POST http://127.0.0.1:8000/api/predict \
   -H "Authorization: Bearer <token>" \
   -H "Content-Type: application/json" \
   -d "{\"student_id\":\"oulad-fff-2013b-160193\"}"
+
+# 4. Шинэ сурагч нэмэх
+curl -X POST http://127.0.0.1:8000/api/students \
+  -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" \
+  -d "{\"student_code\":\"ES-2026-001\",\"full_name\":\"Сарнай Бат\",\"course_id\":\"<course_id>\",\"enrollment_date\":\"2026-02-01\"}"
 ```
 
 ### Rate limit
@@ -785,15 +864,18 @@ python -c "from backend.services import db; print(db.init_db(force_seed=True))"
 python -m pytest
 ```
 
-Одоогийн үр дүн: **33 passed**.
+Одоогийн үр дүн: **50 passed**.
 
 Тестууд:
 
-- `tests/test_api.py` — health, auth, meta, dashboard, students, notes, insights,
-  predict, interventions, assistant, settings, security headers, static pages,
-  admin scope.
+- `tests/test_api.py` — health, auth, meta, dashboard, students (жагсаалт,
+  профайл, шинэ нэмэх, засах, давхар код 409), courses, notes, insights,
+  predict (+ defaults), interventions, assistant, settings, security headers,
+  static pages, admin scope.
 - `tests/test_ml.py` — загварын файл, metadata, метрик, threshold, SHAP,
   missing/negative утга, risk band.
+- `tests/test_genai_extras.py` — cache, few-shot, rubric, offline хариултын
+  хувь/санал/тохирсон төлөвлөгөө, SHAP орлуулагч.
 - `tests/conftest.py` — түр DB (бодит `data/earlysense_demo.db`-г өөрчлөхгүй).
 
 ### Frontend холбоос
@@ -804,16 +886,17 @@ python scripts/check_links.py
 
 ### Гараар шалгах
 
-1. `?demo=1`-ээр нэвтрэх.
+1. `?demo=1`-ээр нэвтрэх; «Таны нэр» бичиж dashboard-ийн мэндчилгээ шалгах.
 2. Dashboard графикууд ачаалагдсан эсэх.
-3. Сурагчийн жагсаалтад хайлт/шүүлт/хуудаслалт.
-4. Профайл дээр SHAP, тэмдэглэл нэмэх.
-5. AI Insights дээр метрик, ROC/PR, confusion, SHAP зураг.
-6. Туслах дээр мессеж илгээх; offline banner харагдах.
-7. Интервенц үүсгэх, статус солих.
-8. Тохиргоо хадгалах, гарах.
-9. Browser console-д алдаа байхгүй эсэх.
-10. Mobile (375px), tablet (768px), desktop (1440px) өргөн.
+3. Сурагчийн жагсаалтад хайлт/шүүлт/хуудаслалт, «Сурагч нэмэх» modal.
+4. Профайл дээр SHAP, тэмдэглэл нэмэх, «Засах» modal.
+5. Таамаглах хуудас: медианаар дүүргэх → оноо авах → сурагчид хадгалах.
+6. AI Insights дээр метрик, ROC/PR, confusion, SHAP зураг.
+7. Туслах дээр мессеж илгээх; offline banner харагдах.
+8. Интервенц үүсгэх, статус солих.
+9. Тохиргоо хадгалах, гарах.
+10. Browser console-д алдаа байхгүй эсэх.
+11. Mobile (375px), tablet (768px), desktop (1440px) өргөн.
 
 ### Screenshot авах
 

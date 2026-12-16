@@ -86,8 +86,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  function populateCourses(courses) {
-    const current = state.course;
+  function populateCourses(courses) {    const current = state.course;
     courseFilter.innerHTML = `<option value="">Бүх хичээл</option>` + courses.map((c) =>
       `<option value="${ES.escapeHtml(c.id)}">${ES.escapeHtml(c.course_code)} — ${ES.escapeHtml(c.course_name)}</option>`
     ).join("");
@@ -203,6 +202,81 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     if (window.lucide) window.lucide.createIcons({ nodes: [pagination] });
   }
+
+  // ---------- Шинэ сурагч нэмэх ----------
+  const modal = document.getElementById("student-modal");
+  const studentForm = document.getElementById("student-form");
+  const stError = document.getElementById("st-error");
+  const stSubmit = document.getElementById("st-submit");
+
+  function closeStudentModal() {
+    modal.classList.remove("open");
+    document.body.classList.remove("modal-open");
+  }
+
+  async function openStudentModal() {
+    studentForm.reset();
+    stError.textContent = "";
+    modal.classList.add("open");
+    document.body.classList.add("modal-open");
+
+    const select = document.getElementById("st-course");
+    select.innerHTML = `<option value="">Ачаалж байна…</option>`;
+    try {
+      const data = await ES.api.get("/api/courses");
+      select.innerHTML = data.items.length
+        ? data.items.map((c) => `<option value="${ES.escapeHtml(c.id)}">${ES.escapeHtml(c.course_code)} — ${ES.escapeHtml(c.course_name)}</option>`).join("")
+        : `<option value="">Хичээл бүртгэгдээгүй</option>`;
+      if (state.course) select.value = state.course;
+    } catch (error) {
+      select.innerHTML = `<option value="">Ачаалж чадсангүй</option>`;
+      stError.textContent = error.message;
+    }
+    setTimeout(() => document.getElementById("st-name").focus(), 60);
+    if (window.lucide) window.lucide.createIcons({ nodes: [modal] });
+  }
+
+  document.getElementById("add-student").addEventListener("click", openStudentModal);
+  modal.querySelectorAll("[data-close-modal]").forEach((btn) => btn.addEventListener("click", closeStudentModal));
+  modal.addEventListener("click", (event) => { if (event.target === modal) closeStudentModal(); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeStudentModal(); });
+
+  studentForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    stError.textContent = "";
+    const fullName = document.getElementById("st-name").value.trim();
+    const code = document.getElementById("st-code").value.trim();
+    const course = document.getElementById("st-course").value;
+    const enrollment = document.getElementById("st-date").value.trim();
+
+    if (fullName.length < 2) { stError.textContent = "Овог нэрийг бүрэн бичнэ үү."; return; }
+    if (!/^[A-Za-z0-9_.-]{2,40}$/.test(code)) {
+      stError.textContent = "Код 2–40 тэмдэгт: латин үсэг, тоо, _ . - байна.";
+      return;
+    }
+    if (!course) { stError.textContent = "Хичээлээ сонгоно уу."; return; }
+
+    stSubmit.disabled = true;
+    stSubmit.innerHTML = '<span class="spinner"></span> Хадгалж байна…';
+    try {
+      const result = await ES.api.post("/api/students", {
+        student_code: code,
+        full_name: fullName,
+        course_id: course,
+        enrollment_date: enrollment || null,
+      });
+      ES.toast("Сурагч нэмэгдлээ.", "success");
+      closeStudentModal();
+      window.location.href = `/pages/student.html?id=${encodeURIComponent(result.student.id)}`;
+    } catch (error) {
+      stError.textContent = error.message;
+      ES.toast(error.message, "error");
+    } finally {
+      stSubmit.disabled = false;
+      stSubmit.innerHTML = '<i data-lucide="user-plus" class="icon"></i>Нэмэх';
+      if (window.lucide) window.lucide.createIcons({ nodes: [stSubmit] });
+    }
+  });
 
   load();
 });

@@ -44,6 +44,16 @@
 
         <form class="login-form" id="login-form" novalidate>
           <div class="field">
+            <label class="label" for="teacher-name">Таны нэр</label>
+            <div class="input-with-icon">
+              <i data-lucide="user-round" class="icon"></i>
+              <input class="input" id="teacher-name" name="name" type="text" maxlength="60"
+                     placeholder="Жишээ: Батбаяр" autocomplete="name" aria-describedby="name-hint">
+            </div>
+            <p class="hint" id="name-hint">Самбар дээр таныг ингэж дуудна. Заавал биш.</p>
+          </div>
+
+          <div class="field">
             <label class="label" for="email">Ажлын имэйл</label>
             <div class="input-with-icon">
               <i data-lucide="mail" class="icon"></i>

@@ -83,6 +83,15 @@ class PredictionService:
         self.load()
         return self._metadata or {}
 
+    @property
+    def defaults(self) -> dict:
+        """Сургалтын медиан утгууд — багшийн form-ы анхны утга болгон ашиглана."""
+        try:
+            self.load()
+        except ModelNotReadyError:
+            pass
+        return dict(self._defaults)
+
     def _prepare(self, features: dict) -> dict:
         """
         Оролтын утгыг шалгаж, дутууг медианаар дүүргэнэ.

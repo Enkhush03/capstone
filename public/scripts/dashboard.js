@@ -10,7 +10,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Өглөөний мэнд" : hour < 18 ? "Өдрийн мэнд" : "Оройн мэнд";
-  document.getElementById("greeting").textContent = `${hello}, ${user.full_name.split(" ")[0]}`;
+  document.getElementById("greeting").textContent = `${hello}, ${ES.firstName(user)}`;
 
   let weeklyChart = null;
   const QUEUE_SIZE = 5;

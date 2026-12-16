@@ -15,6 +15,9 @@ document.addEventListener("DOMContentLoaded", () => {
   let weeklyChart = null;
   const content = document.getElementById("profile-content");
   const modal = document.getElementById("intervention-modal");
+  const editModal = document.getElementById("student-edit-modal");
+  const editForm = document.getElementById("student-edit-form");
+  const editError = document.getElementById("se-error");
 
   function load() {
     ES.setLoading(content, "Сурагчийн профайл ачаалж байна…");
@@ -60,6 +63,12 @@ document.addEventListener("DOMContentLoaded", () => {
           <a class="btn btn-secondary btn-lg" href="/pages/assistant.html?id=${encodeURIComponent(s.id)}">
             <i data-lucide="sparkles" class="icon"></i>Туслахаас асуух
           </a>
+          <a class="btn btn-secondary btn-lg" href="/pages/predict.html?student_id=${encodeURIComponent(s.id)}">
+            <i data-lucide="gauge" class="icon"></i>Үзүүлэлт оруулах
+          </a>
+          <button class="btn btn-ghost btn-lg" type="button" id="edit-student">
+            <i data-lucide="pencil" class="icon"></i>Засах
+          </button>
         </div>
       </section>
 
@@ -316,6 +325,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function bindEvents(s) {
     document.getElementById("open-iv")?.addEventListener("click", () => openModal(s));
     document.getElementById("open-iv-2")?.addEventListener("click", () => openModal(s));
+    document.getElementById("edit-student")?.addEventListener("click", () => openEdit(s));
 
     document.getElementById("note-form")?.addEventListener("submit", async (event) => {
       event.preventDefault();
@@ -384,6 +394,80 @@ document.addEventListener("DOMContentLoaded", () => {
     } finally {
       button.disabled = false;
       button.innerHTML = '<i data-lucide="check" class="icon"></i>Хадгалах';
+      if (window.lucide) window.lucide.createIcons({ nodes: [button] });
+    }
+  });
+
+  // ---------- Сурагчийн мэдээлэл засах ----------
+  function closeEditModal() {
+    editModal.classList.remove("open");
+    document.body.classList.remove("modal-open");
+  }
+
+  async function openEdit(s) {
+    editError.textContent = "";
+    document.getElementById("se-name").value = s.full_name || "";
+    document.getElementById("se-code").value = s.student_code || "";
+    document.getElementById("se-date").value = s.enrollment_date || "";
+    document.getElementById("student-edit-sub").textContent =
+      `${s.student_code} — мэдээллийг шинэчилнэ.`;
+
+    const select = document.getElementById("se-course");
+    select.innerHTML = `<option value="">Ачаалж байна…</option>`;
+    editModal.classList.add("open");
+    document.body.classList.add("modal-open");
+    try {
+      const data = await ES.api.get("/api/courses");
+      select.innerHTML = data.items.length
+        ? data.items.map((c) => `<option value="${ES.escapeHtml(c.id)}">${ES.escapeHtml(c.course_code)} — ${ES.escapeHtml(c.course_name)}</option>`).join("")
+        : `<option value="">Хичээл байхгүй</option>`;
+      select.value = s.course_id;
+    } catch (error) {
+      select.innerHTML = `<option value="">Ачаалж чадсангүй</option>`;
+      editError.textContent = error.message;
+    }
+    setTimeout(() => document.getElementById("se-name").focus(), 60);
+    if (window.lucide) window.lucide.createIcons({ nodes: [editModal] });
+  }
+
+  editModal.querySelectorAll("[data-close-modal]").forEach((btn) => btn.addEventListener("click", closeEditModal));
+  editModal.addEventListener("click", (event) => { if (event.target === editModal) closeEditModal(); });
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeEditModal(); });
+
+  editForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    editError.textContent = "";
+    const fullName = document.getElementById("se-name").value.trim();
+    const code = document.getElementById("se-code").value.trim();
+    const course = document.getElementById("se-course").value;
+    const enrollment = document.getElementById("se-date").value.trim();
+
+    if (fullName.length < 2) { editError.textContent = "Овог нэрийг бүрэн бичнэ үү."; return; }
+    if (!/^[A-Za-z0-9_.-]{2,40}$/.test(code)) {
+      editError.textContent = "Код 2–40 тэмдэгт: латин үсэг, тоо, _ . - байна.";
+      return;
+    }
+    if (!course) { editError.textContent = "Хичээлээ сонгоно уу."; return; }
+
+    const button = document.getElementById("se-submit");
+    button.disabled = true;
+    button.innerHTML = '<span class="spinner"></span> Хадгалж байна…';
+    try {
+      await ES.api.patch(`/api/students/${encodeURIComponent(studentId)}`, {
+        full_name: fullName,
+        student_code: code,
+        course_id: course,
+        enrollment_date: enrollment,
+      });
+      ES.toast("Сурагчийн мэдээлэл хадгалагдлаа.", "success");
+      closeEditModal();
+      load();
+    } catch (error) {
+      editError.textContent = error.message;
+      ES.toast(error.message, "error");
+    } finally {
+      button.disabled = false;
+      button.innerHTML = '<i data-lucide="save" class="icon"></i>Хадгалах';
       if (window.lucide) window.lucide.createIcons({ nodes: [button] });
     }
   });

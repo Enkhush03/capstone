@@ -329,7 +329,13 @@
   background: var(--white); color: var(--ink-soft); font-size: 12px; font-weight: 600;
 }
 .chat-action:hover { background: var(--cream); color: var(--navy); }
+.chat-action:disabled { opacity: .6; cursor: default; }
+.chat-action.done { color: var(--sage-dark); border-color: var(--sage); background: var(--sage-light); }
 .chat-action .icon { width: 12px; height: 12px; }
+.chat-suggest { margin-top: 10px; }
+.chat-suggest-label { display: block; margin-bottom: 6px; font-size: 11px; font-weight: 650; letter-spacing: .03em; text-transform: uppercase; color: var(--ink-muted); }
+.chat-suggest .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chat-suggest .starter { text-align: left; }
 
 .chat-markdown p { margin: 0 0 8px; }
 .chat-markdown p:last-child { margin-bottom: 0; }
@@ -691,3 +697,46 @@
 .pf-caution { display: flex; align-items: flex-start; gap: 8px; max-width: 52ch; margin-top: 10px; font-size: 14px; line-height: 1.45; color: var(--ink-soft); }
 .pf-caution .icon { width: 17px; height: 17px; flex: 0 0 auto; margin-top: 2px; }
 .queue-course .note-tag { margin-left: 8px; }
+
+/* ---------- Эрсдэл таамаглах (гараар оруулах form) ---------- */
+.predict-head { align-items: flex-end; }
+.eyebrow { display: inline-block; margin-bottom: 8px; font-size: 12px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-ink); }
+.predict-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: var(--space-5); align-items: start; }
+.predict-aside { position: sticky; top: calc(var(--topbar-height) + var(--space-4)); display: grid; gap: var(--space-5); }
+.predict-section .card-head { margin-bottom: var(--space-4); }
+.predict-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.predict-grid .input { font-variant-numeric: tabular-nums; }
+.predict-help { margin: 0; padding-left: 18px; line-height: 1.6; display: grid; gap: 6px; }
+.predict-result { min-height: 200px; }
+.result-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.result-eyebrow { font-size: 12px; font-weight: 650; color: var(--ink-muted); text-transform: uppercase; letter-spacing: .04em; }
+.result-score { margin-top: 4px; font-family: var(--font-display); font-size: 42px; font-weight: 650; line-height: 1; letter-spacing: -.04em; }
+.gauge-wrap { display: flex; justify-content: center; margin: var(--space-4) 0; }
+.gauge { --gc: var(--risk-low); width: 168px; height: 168px; border-radius: 50%; background: conic-gradient(var(--gc) calc(var(--pct, 0) * 1%), var(--cream-dark) 0); display: grid; place-items: center; }
+.gauge.moderate { --gc: var(--risk-moderate); }
+.gauge.high { --gc: var(--risk-high); }
+.gauge-inner { width: 128px; height: 128px; border-radius: 50%; background: var(--white); box-shadow: inset 0 0 0 1px var(--border); display: grid; place-items: center; align-content: center; gap: 2px; }
+.gauge-inner span { font-family: var(--font-display); font-size: 26px; font-weight: 650; letter-spacing: -.03em; }
+.gauge-inner small { font-size: 12px; color: var(--ink-muted); }
+.result-threshold { font-size: 12.5px; color: var(--ink-soft); }
+.result-threshold strong { color: var(--navy); }
+.result-sub { margin: var(--space-4) 0 var(--space-2); font-size: 13px; font-weight: 650; color: var(--ink-soft); }
+.result-save { display: grid; gap: 6px; margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.result-save-row { display: flex; gap: 8px; }
+.result-save-row .select { flex: 1; min-width: 0; }
+
+/* Modal доторх хоёр баганатай form */
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+
+@media (max-width: 1100px) { .predict-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) {
+  .predict-layout { grid-template-columns: minmax(0, 1fr); }
+  .predict-aside { position: static; }
+}
+@media (max-width: 640px) {
+  .predict-grid { grid-template-columns: minmax(0, 1fr); }
+  .form-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.page-head-right { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-left: auto; }
+@media (max-width: 720px) { .page-head-right { width: 100%; justify-content: space-between; } }

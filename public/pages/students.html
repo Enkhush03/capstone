@@ -19,11 +19,16 @@
     <div id="page-content">
       <header class="page-head">
         <h1 class="page-title">Сурагчид</h1>
-        <div class="tabs risk-tabs" id="risk-tabs" role="group" aria-label="Эрсдэлээр шүүх">
-          <button class="tab" type="button" data-risk="">Бүгд</button>
-          <button class="tab" type="button" data-risk="high"><span class="dot high"></span>Өндөр</button>
-          <button class="tab" type="button" data-risk="moderate"><span class="dot moderate"></span>Дунд</button>
-          <button class="tab" type="button" data-risk="low"><span class="dot low"></span>Бага</button>
+        <div class="page-head-right">
+          <div class="tabs risk-tabs" id="risk-tabs" role="group" aria-label="Эрсдэлээр шүүх">
+            <button class="tab" type="button" data-risk="">Бүгд</button>
+            <button class="tab" type="button" data-risk="high"><span class="dot high"></span>Өндөр</button>
+            <button class="tab" type="button" data-risk="moderate"><span class="dot moderate"></span>Дунд</button>
+            <button class="tab" type="button" data-risk="low"><span class="dot low"></span>Бага</button>
+          </div>
+          <button class="btn btn-primary" type="button" id="add-student">
+            <i data-lucide="user-plus" class="icon"></i>Сурагч нэмэх
+          </button>
         </div>
       </header>
 
@@ -93,6 +98,49 @@
       </div>
 
       <p class="method-note mt-6">Нэр, код нь демо өгөгдлийн нууцлалтай танигч.</p>
+    </div>
+  </div>
+
+  <!-- Сурагч нэмэх modal -->
+  <div class="modal-backdrop" id="student-modal" role="dialog" aria-modal="true" aria-labelledby="student-modal-title">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 class="modal-title" id="student-modal-title">Шинэ сурагч нэмэх</h2>
+          <p class="modal-sub">Код нь системд давтагдахгүй байх ёстой.</p>
+        </div>
+        <button class="modal-close" type="button" data-close-modal aria-label="Хаах"><i data-lucide="x" class="icon"></i></button>
+      </div>
+      <form id="student-form" class="stack-sm" novalidate>
+        <div class="form-grid">
+          <div class="field">
+            <label class="label" for="st-name">Овог нэр</label>
+            <input class="input" id="st-name" maxlength="120" required placeholder="Жишээ: Сарнай Бат">
+          </div>
+          <div class="field">
+            <label class="label" for="st-code">Сурагчийн код</label>
+            <input class="input" id="st-code" maxlength="40" required placeholder="ES-2026-001"
+                   pattern="[A-Za-z0-9_.\-]+">
+          </div>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label class="label" for="st-course">Хичээл</label>
+            <select class="select" id="st-course" required></select>
+          </div>
+          <div class="field">
+            <label class="label" for="st-date">Элссэн огноо</label>
+            <input class="input" id="st-date" type="text" maxlength="40" placeholder="2026-02-01">
+          </div>
+        </div>
+        <p class="error-text" id="st-error" role="alert" aria-live="polite"></p>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" type="button" data-close-modal>Болих</button>
+          <button class="btn btn-primary" type="submit" id="st-submit">
+            <i data-lucide="user-plus" class="icon"></i>Нэмэх
+          </button>
+        </div>
+      </form>
     </div>
   </div>
 

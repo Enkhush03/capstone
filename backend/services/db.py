@@ -28,6 +28,10 @@ DEMO_TEACHER_ID = "teacher-demo-001"
 DEMO_TEACHER_NAME = "Батбаяр Энхбат"
 
 
+class DuplicateStudentCode(Exception):
+    """Ижил сурагчийн код аль хэдийн бүртгэгдсэн (API дээр 409)."""
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -401,6 +405,98 @@ def list_courses(teacher_id: str) -> list[dict]:
 # ------------------------------------------------------------------
 # Нэг сурагчийн профайл
 # ------------------------------------------------------------------
+def get_owned_course(teacher_id: str, course_id: str) -> dict | None:
+    """Курс байгаа ба тухайн багшид харьяалагдаж байгаа эсэхийг шалгана."""
+    is_admin = _user_is_admin(teacher_id)
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM courses WHERE id = ? AND (? OR teacher_id = ?)",
+            (course_id, is_admin, teacher_id),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def create_student(
+    teacher_id: str,
+    student_code: str,
+    full_name: str,
+    course_id: str,
+    enrollment_date: str | None = None,
+) -> dict:
+    """
+    Багш гараар нэмсэн сурагч. `data_source='manual'` тул демо өгөгдлөөс
+    ялгагдана. Ижил код байвал DuplicateStudentCode өгнө.
+    """
+    if get_owned_course(teacher_id, course_id) is None:
+        raise LookupError("Хичээл олдсонгүй.")
+    record_id = f"stu-{uuid.uuid4().hex[:12]}"
+    now = _now()
+    try:
+        with connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO students
+                (id, student_code, full_name, course_id, enrollment_date,
+                 data_source, is_active, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 'manual', 1, ?, ?)
+                """,
+                (record_id, student_code, full_name, course_id,
+                 (enrollment_date or None), now, now),
+            )
+            row = conn.execute("SELECT * FROM students WHERE id=?", (record_id,)).fetchone()
+            return dict(row)
+    except sqlite3.IntegrityError as exc:
+        raise DuplicateStudentCode(student_code) from exc
+
+
+def update_student(
+    teacher_id: str,
+    student_id: str,
+    student_code: str | None = None,
+    full_name: str | None = None,
+    course_id: str | None = None,
+    enrollment_date: str | None = None,
+) -> dict | None:
+    """Сурагчийн профайлыг шинэчилнэ. None = тухайн талбарыг өөрчлөхгүй."""
+    if course_id is not None and get_owned_course(teacher_id, course_id) is None:
+        raise LookupError("Хичээл олдсонгүй.")
+    is_admin = _user_is_admin(teacher_id)
+    with connect() as conn:
+        row = conn.execute(
+            """
+            SELECT s.* FROM students s JOIN courses c ON c.id = s.course_id
+            WHERE s.id = ? AND (? OR c.teacher_id = ?)
+            """,
+            (student_id, is_admin, teacher_id),
+        ).fetchone()
+        if row is None:
+            return None
+        current = dict(row)
+        # Хоосон мөр илгээвэл огноог цэвэрлэнэ, None бол хуучин утгыг үлдээнэ.
+        if enrollment_date is None:
+            new_enrollment = current["enrollment_date"]
+        elif not enrollment_date.strip():
+            new_enrollment = None
+        else:
+            new_enrollment = enrollment_date.strip()
+        try:
+            conn.execute(
+                """
+                UPDATE students SET student_code = ?, full_name = ?, course_id = ?,
+                       enrollment_date = ?, updated_at = ? WHERE id = ?
+                """,
+                (
+                    student_code or current["student_code"],
+                    full_name or current["full_name"],
+                    course_id or current["course_id"],
+                    new_enrollment, _now(), student_id,
+                ),
+            )
+        except sqlite3.IntegrityError as exc:
+            raise DuplicateStudentCode(student_code or current["student_code"]) from exc
+        return dict(conn.execute("SELECT * FROM students WHERE id=?", (student_id,)).fetchone())
+
+
 def get_student(student_id: str, teacher_id: str) -> dict | None:
     """
     Сурагчийн бүрэн профайл: курс, хамгийн сүүлийн эрсдэл, долоо хоногийн

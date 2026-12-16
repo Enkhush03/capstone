@@ -84,6 +84,43 @@ def test_rubric_summary(tmp_path):
     assert "0.50" in text                              # дундаж зөрүү: (1 + 0) / 2
 
 
+def test_offline_reply_uses_percent_and_actionable_suggestions(monkeypatch):
+    """Offline хариулт нь оноог хувиар харуулж, дараагийн алхмын санал өгнө."""
+    from genai.assistant import AssistantService, OfflineAssistant
+    from genai.prompts import minimal_context
+
+    student = {
+        "student_code": "DEMO-000",
+        "course_name": "Тест",
+        "weekly_activity": [
+            {"week_number": 1, "activity_count": 50, "login_count": 4,
+             "completed_assessments": 1, "missed_assessments": 0},
+            {"week_number": 2, "activity_count": 20, "login_count": 2,
+             "completed_assessments": 0, "missed_assessments": 1},
+        ],
+        "features": {"n_due_28": 3, "n_submitted_28": 2, "avg_score_28": 0.75},
+        "prediction": {"risk_score": 0.62, "risk_category": "moderate",
+                       "contributing_features": []},
+    }
+    context = minimal_context(student)
+    text = OfflineAssistant().reply("explain_prediction", "тайлбарла", context)
+    assert "62%" in text and "0.62" not in text
+    assert "1 хоцорсон" in text
+
+    service = AssistantService()
+    monkeypatch.setattr(AssistantService, "provider", property(lambda self: "offline"))
+    result = service.chat("Энэ сурагчтай холбоо тогтоох мессеж бич", [], student)
+    assert len(result["suggestions"]) >= 3
+    # Загварын anonym код нь мессежийн хүлээн авагчийн нэр болж орохгүй.
+    draft = result["reply"].split("**Санал болгож буй арга**", 1)[1]
+    assert "DEMO-000" not in draft
+    assert "Сайн байна уу" in draft
+
+    plan = service.chat("7 хоногийн дэмжлэгийн төлөвлөгөө гарга", [], student)
+    assert "Хоцорсон 1 үнэлгээний" in plan["reply"]
+    assert plan["capability"] == "intervention_plan"
+
+
 def test_xgb_contrib_explainer_matches_shap():
     """Serverless-д shap-гүй ажиллах орлуулагч нь shap.TreeExplainer-тэй ижил утга өгөх ёстой."""
     import json

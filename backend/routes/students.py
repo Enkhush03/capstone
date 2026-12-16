@@ -6,10 +6,12 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from backend.deps import current_user
-from backend.schemas import NoteCreate
+from backend.schemas import NoteCreate, StudentCreate, StudentUpdate
 from backend.services import db
+from backend.services.db import DuplicateStudentCode
 
 router = APIRouter(prefix="/api/students", tags=["students"])
+courses_router = APIRouter(prefix="/api/courses", tags=["courses"])
 
 
 def _require_student(student_id: str, user: dict) -> dict:
@@ -75,6 +77,55 @@ def list_students(
     )
     result["courses"] = db.list_courses(user["id"])
     return result
+
+
+@router.post("", status_code=201)
+def create_student(payload: StudentCreate, user: dict = Depends(current_user)) -> dict:
+    """Багш шинэ сурагч нэмнэ (data_source=manual)."""
+    try:
+        student = db.create_student(
+            user["id"], payload.student_code, payload.full_name,
+            payload.course_id, payload.enrollment_date,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Хичээл олдсонгүй.") from exc
+    except DuplicateStudentCode as exc:
+        raise HTTPException(
+            status_code=409, detail=f"«{payload.student_code}» код аль хэдийн бүртгэгдсэн байна."
+        ) from exc
+    return {"ok": True, "student": student}
+
+
+@router.patch("/{student_id}")
+def update_student(
+    student_id: str, payload: StudentUpdate, user: dict = Depends(current_user)
+) -> dict:
+    """Сурагчийн мэдээллийг шинэчилнэ (илгээсэн талбарууд л өөрчлөгдөнө)."""
+    if not payload.model_dump(exclude_unset=True):
+        raise HTTPException(status_code=422, detail="Өөрчлөх талбар илгээгээгүй байна.")
+    try:
+        student = db.update_student(
+            user["id"], student_id,
+            student_code=payload.student_code,
+            full_name=payload.full_name,
+            course_id=payload.course_id,
+            enrollment_date=payload.enrollment_date,
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Хичээл олдсонгүй.") from exc
+    except DuplicateStudentCode as exc:
+        raise HTTPException(
+            status_code=409, detail="Энэ сурагчийн код өөр сурагчид бүртгэгдсэн байна."
+        ) from exc
+    if student is None:
+        raise HTTPException(status_code=404, detail="Сурагч олдсонгүй.")
+    return {"ok": True, "student": student}
+
+
+@courses_router.get("")
+def list_courses(user: dict = Depends(current_user)) -> dict:
+    """Багшийн харьяа курсууд (form-ын select-д ашиглана)."""
+    return {"items": db.list_courses(user["id"])}
 
 
 @router.get("/{student_id}")

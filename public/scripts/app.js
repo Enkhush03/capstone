@@ -7,6 +7,7 @@
 const NAV_ITEMS = [
   { page: "dashboard", href: "/pages/dashboard.html", label: "Өнөөдөр", icon: "sun" },
   { page: "students", href: "/pages/students.html", label: "Сурагчид", icon: "users" },
+  { page: "predict", href: "/pages/predict.html", label: "Таамаг", icon: "gauge" },
   { page: "interventions", href: "/pages/interventions.html", label: "Дэмжлэг", icon: "hand-heart" },
   { page: "assistant", href: "/pages/assistant.html", label: "Туслах", icon: "sparkles" },
   { page: "insights", href: "/pages/insights.html", label: "Загвар", icon: "brain-circuit" },
@@ -16,6 +17,7 @@ const PAGE_TITLES = {
   dashboard: "Өнөөдөр",
   students: "Сурагчид",
   student: "Сурагчийн профайл",
+  predict: "Эрсдэл таамаглах",
   insights: "Загвар",
   assistant: "AI туслах",
   interventions: "Дэмжлэг",
@@ -41,7 +43,8 @@ function renderAppShell() {
     </a>`).join("");
 
   const title = PAGE_TITLES[page] || "EarlySense";
-  const firstName = (user.full_name || "").split(" ")[0];
+  const firstName = ES.firstName(user);
+  const displayName = ES.displayName(user);
 
   const shell = document.createElement("div");
   shell.className = "app-shell";
@@ -58,8 +61,8 @@ function renderAppShell() {
       </ul></nav>
       <div class="topbar-right">
         <span class="demo-chip" title="Энэ орчин OULAD нээлттэй өгөгдөл ашиглаж байна">Демо</span>
-        <a class="me-link${page === "settings" ? " active" : ""}" href="/pages/settings.html" aria-label="Тохиргоо — ${ES.escapeHtml(user.full_name)}">
-          <span class="avatar sm">${ES.escapeHtml(ES.initials(user.full_name))}</span>
+        <a class="me-link${page === "settings" ? " active" : ""}" href="/pages/settings.html" aria-label="Тохиргоо — ${ES.escapeHtml(displayName)}">
+          <span class="avatar sm">${ES.escapeHtml(ES.initials(displayName))}</span>
           <span class="me-name">${ES.escapeHtml(firstName)}</span>
         </a>
         <button class="icon-btn" type="button" id="logout-btn" aria-label="Системээс гарах" title="Гарах">
