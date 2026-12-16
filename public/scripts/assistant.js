@@ -19,6 +19,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const sendBtn = document.getElementById("chat-send");
   const sub = document.getElementById("chat-sub");
   const banner = document.getElementById("mode-banner");
+  const modeButtons = [...document.querySelectorAll("[data-mode]")];
+  const defaultPlaceholder = input.placeholder;
+  let activeMode = null; // сонгосон даалгаврын товч
 
   /** AI-ийн мессежийг аюулгүй markdown болгоно. */
   function renderMarkdown(text) {
@@ -30,11 +33,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     const closeList = () => {
       if (listType) { html += `</${listType}>`; listType = null; }
     };
-    const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    const inline = (s) => s
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[\s("])\*(?!\s)([^*]+?)\*(?=$|[\s)".,:!?])/g, "$1<em>$2</em>");
 
     for (const raw of lines) {
       const line = raw.trimEnd();
-      const bullet = line.match(/^\s*[-•]\s+(.*)$/);
+      const bullet = line.match(/^\s*[-•*]\s+(.*)$/);
       const numbered = line.match(/^\s*\d+[.)]\s+(.*)$/);
       const heading = line.match(/^\*\*(.+)\*\*$/);
 
@@ -62,6 +67,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   function addMessage(role, content, extra = {}) {
+    chatBox.querySelector(".ai-empty")?.remove();
     const item = { role, content, ...extra };
     messages.push(item);
     const index = messages.length - 1;
@@ -155,10 +161,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     if (!message.source) return;
-    const source = message.source;
+    const { source, sourceCapability } = message;
     messages = messages.slice(0, index);
     node.remove();
-    send(source, { echo: false });
+    send(source, { echo: false, capability: sourceCapability });
   }
 
   chatBox.addEventListener("click", (event) => {
@@ -208,14 +214,40 @@ document.addEventListener("DOMContentLoaded", async () => {
     const category = risk.risk_category || "low";
     const score = Number(risk.risk_score);
     const riskMn = { low: "бага", moderate: "дунд", high: "өндөр" }[category] || "тодорхойгүй";
-    addMessage(
-      "assistant",
-      `Сайн байна уу. **${student.full_name}** (${student.student_code}) сурагчийн эхний 28 хоногийн бүртгэгдсэн өгөгдөлд тулгуурлан тусалъя.\n\n` +
-      `Одоогийн загварын дохио: **${riskMn} эрсдэл** (${Number.isFinite(score) ? (score * 100).toFixed(0) : "—"}%). ` +
-      `Энэ нь онош биш, багшийн нэмэлт анхаарал шаардаж болзошгүй дохио юм.\n\n` +
-      `Юу бэлтгэх вэ? Мессеж, имэйл, ярилцлагын асуулт эсвэл дэмжлэгийн төлөвлөгөө бичиж болно.`,
-      { mode: meta?.genai?.mode, flag: "Эхлэл", intro: true }
-    );
+    const percent = Number.isFinite(score) ? (score * 100).toFixed(0) : "—";
+    chatBox.innerHTML = `
+      <div class="ai-empty">
+        <span class="ai-orb"><i data-lucide="sparkles" class="icon"></i></span>
+        <h2>Юу бэлтгэх вэ?</h2>
+        <p>${ES.escapeHtml(student.full_name)} · ${riskMn} эрсдэл ${percent}%</p>
+      </div>`;
+    if (window.lucide) window.lucide.createIcons({ nodes: [chatBox] });
+  }
+
+  function updateSend() {
+    sendBtn.disabled = sending || (!input.value.trim() && !activeMode);
+  }
+
+  function setMode(button) {
+    activeMode = button && button !== activeMode ? button : null;
+    modeButtons.forEach((b) => {
+      const on = b === activeMode;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    input.placeholder = activeMode ? activeMode.dataset.placeholder : defaultPlaceholder;
+    updateSend();
+  }
+
+  /** Бичсэн текст, эсвэл хоосон бол сонгосон даалгаврын бэлэн асуултыг илгээнэ. */
+  function submit() {
+    if (sending) return;
+    const text = input.value.trim() || activeMode?.dataset.starter;
+    if (!text) return;
+    if (!student) { ES.toast("Эхлээд сурагч сонгоно уу.", "error"); return; }
+    const capability = activeMode?.dataset.mode;
+    setMode(null);
+    send(text, { capability });
   }
 
   function renderContext() {
@@ -318,12 +350,13 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
   }
 
-  async function send(message, { echo = true } = {}) {
+  async function send(message, { echo = true, capability } = {}) {
     if (sending || !student) return;
     const text = String(message || "").trim();
     if (!text) return;
     sending = true;
-    sendBtn.disabled = true;
+    form.classList.add("is-loading");
+    updateSend();
     if (echo) {
       input.value = "";
       input.style.height = "auto";
@@ -340,6 +373,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         student_id: studentId,
         message: text,
         history,
+        ...(capability ? { capability } : {}),
       });
       removeTyping();
       const typeLabel = {
@@ -357,6 +391,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         suggestions: data.suggestions || [],
         sources: data.sources || [],
         source: text,
+        sourceCapability: capability,
       });
       if (data.safety && data.safety.flags && data.safety.flags.length) {
         ES.toast("AI хариултад багш шалгах шаардлагатай хэллэг илэрлээ.", "error");
@@ -366,36 +401,39 @@ document.addEventListener("DOMContentLoaded", async () => {
       addMessage("assistant", `Алдаа гарлаа: ${error.message}\n\n«Дахин» товчоор дахин оролдоно уу.`, {
         flag: "Алдаа",
         source: text,
+        sourceCapability: capability,
       });
       ES.toast(error.message, "error");
     } finally {
       sending = false;
-      sendBtn.disabled = false;
+      form.classList.remove("is-loading");
+      updateSend();
       input.focus();
     }
   }
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    send(input.value);
+    submit();
   });
 
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      send(input.value);
+      submit();
     }
   });
 
   input.addEventListener("input", () => {
     input.style.height = "auto";
-    input.style.height = `${Math.min(input.scrollHeight, 130)}px`;
+    input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
+    updateSend();
   });
 
-  document.querySelectorAll("[data-starter]").forEach((button) => {
+  modeButtons.forEach((button) => {
     button.addEventListener("click", () => {
-      if (!student) { ES.toast("Эхлээд сурагч сонгоно уу.", "error"); return; }
-      send(button.dataset.starter);
+      setMode(button);
+      input.focus();
     });
   });
 

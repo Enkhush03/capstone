@@ -346,6 +346,7 @@ class AssistantService:
         student: dict,
         few_shot: bool = False,
         use_cache: bool = True,
+        capability: str | None = None,
     ) -> dict:
         """
         Оролт: багшийн мессеж, өмнөх чат, сурагчийн бүрэн profile.
@@ -354,7 +355,7 @@ class AssistantService:
         message = (message or "").strip()
         if not message:
             raise ValueError("Мессеж хоосон байна.")
-        capability = detect_capability(message)
+        capability = capability or detect_capability(message)
         context = minimal_context(student)
         knowledge = retrieve(message, k=3, extra=capability.replace('_', ' ') + ' ' + context.get('risk', {}).get('category_mn', ''))
         prompt = build_prompt(capability, message, context, knowledge, few_shot=few_shot)

@@ -53,7 +53,12 @@ def chat(payload: ChatRequest, user: dict = Depends(current_user)) -> dict:
 
     history = [{"role": m.role, "content": m.content} for m in payload.history]
     try:
-        result = assistant_service.chat(payload.message, history, _assistant_student(student))
+        result = assistant_service.chat(
+            payload.message,
+            history,
+            _assistant_student(student),
+            capability=payload.capability,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except GenAIError as exc:

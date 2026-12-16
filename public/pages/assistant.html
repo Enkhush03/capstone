@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/styles/layout.css">
   <link rel="stylesheet" href="/styles/components.css">
   <link rel="stylesheet" href="/styles/pages.css">
+  <link rel="stylesheet" href="/styles/assistant.css">
 </head>
 <body>
   <div id="app" data-page="assistant">
@@ -49,30 +50,49 @@
 
           <div class="chat-messages" id="chat-messages" role="log" aria-live="polite" aria-label="Харилцан яриа"></div>
 
-          <div class="chat-starters" id="chat-starters">
-            <p class="chat-starters-label">Хурдан эхлэл</p>
-            <div class="starter-grid">
-              <button class="starter" type="button" data-starter="Энэ сурагчийн эрсдэлийн дохиог товч тайлбарлаж өгнө үү.">Эрсдэлийг тайлбарлах</button>
-              <button class="starter" type="button" data-starter="Энэ сурагчтай холбоо тогтоох богино мессеж бичээд өгнө үү.">Мессеж бичих</button>
-              <button class="starter" type="button" data-starter="Эцэг эхэд зориулсан хүндэтгэлтэй имэйл бичээд өгнө үү.">Имэйл бичих</button>
-              <button class="starter" type="button" data-starter="Сурагчтай ярилцах нээлттэй асуултууд санал болгоно уу.">Ярилцлагын асуулт</button>
-              <button class="starter" type="button" data-starter="7 хоногийн дэмжлэгийн төлөвлөгөө гаргаж өгнө үү.">Интервенцийн төлөвлөгөө</button>
-              <button class="starter" type="button" data-starter="Follow-up мессеж бэлтгэж өгнө үү.">Follow-up</button>
-            </div>
-          </div>
-
-          <form class="chat-composer" id="chat-form">
+          <form class="prompt-box" id="chat-form">
             <label class="sr-only" for="chat-input">Мессеж</label>
-            <textarea class="textarea" id="chat-input" rows="1" maxlength="2000"
-                      placeholder="Асуултаа бичнэ үү… (Enter — илгээх, Shift+Enter — шинэ мөр)"
-                      aria-describedby="chat-footnote"></textarea>
-            <button class="btn btn-primary chat-send" id="chat-send" type="submit" aria-label="Илгээх">
-              <i data-lucide="send-horizontal" class="icon"></i>
-            </button>
+            <textarea class="prompt-input" id="chat-input" rows="1" maxlength="2000"
+                      placeholder="Асуултаа бичнэ үү…" aria-describedby="chat-footnote"></textarea>
+            <div class="prompt-actions">
+              <div class="prompt-modes" role="group" aria-label="Юу бэлтгэх вэ">
+                <button class="prompt-mode" type="button" data-mode="explain_prediction" style="--mode:#3FC4EC" aria-pressed="false" title="Тайлбар"
+                        data-starter="Энэ сурагчийн эрсдэлийн дохиог товч тайлбарлаж өгнө үү." data-placeholder="Эрсдэлийн талаар юуг тайлбарлах вэ?">
+                  <i data-lucide="scan-search" class="icon"></i><span>Тайлбар</span>
+                </button>
+                <span class="prompt-divider" aria-hidden="true"></span>
+                <button class="prompt-mode" type="button" data-mode="draft_message" style="--mode:#A78BFA" aria-pressed="false" title="Мессеж"
+                        data-starter="Энэ сурагчтай холбоо тогтоох богино мессеж бичээд өгнө үү." data-placeholder="Мессежид юуг дурдах вэ?">
+                  <i data-lucide="message-circle" class="icon"></i><span>Мессеж</span>
+                </button>
+                <span class="prompt-divider" aria-hidden="true"></span>
+                <button class="prompt-mode" type="button" data-mode="draft_email" style="--mode:#FB923C" aria-pressed="false" title="Имэйл"
+                        data-starter="Эцэг эхэд зориулсан хүндэтгэлтэй имэйл бичээд өгнө үү." data-placeholder="Имэйл хэнд, юуны тухай вэ?">
+                  <i data-lucide="mail" class="icon"></i><span>Имэйл</span>
+                </button>
+                <span class="prompt-divider" aria-hidden="true"></span>
+                <button class="prompt-mode" type="button" data-mode="conversation_questions" style="--mode:#4ADE80" aria-pressed="false" title="Асуулт"
+                        data-starter="Сурагчтай ярилцах нээлттэй асуултууд санал болгоно уу." data-placeholder="Ярилцлагын сэдэв юу вэ?">
+                  <i data-lucide="circle-help" class="icon"></i><span>Асуулт</span>
+                </button>
+                <span class="prompt-divider" aria-hidden="true"></span>
+                <button class="prompt-mode" type="button" data-mode="intervention_plan" style="--mode:#FACC15" aria-pressed="false" title="Төлөвлөгөө"
+                        data-starter="7 хоногийн дэмжлэгийн төлөвлөгөө гаргаж өгнө үү." data-placeholder="Төлөвлөгөөнд юуг анхаарах вэ?">
+                  <i data-lucide="list-checks" class="icon"></i><span>Төлөвлөгөө</span>
+                </button>
+                <span class="prompt-divider" aria-hidden="true"></span>
+                <button class="prompt-mode" type="button" data-mode="follow_up" style="--mode:#F472B6" aria-pressed="false" title="Follow-up"
+                        data-starter="Follow-up мессеж бэлтгэж өгнө үү." data-placeholder="Өмнөх уулзалтаас юуг үргэлжлүүлэх вэ?">
+                  <i data-lucide="repeat" class="icon"></i><span>Follow-up</span>
+                </button>
+              </div>
+              <button class="prompt-send" id="chat-send" type="submit" aria-label="Илгээх" title="Илгээх" disabled>
+                <i data-lucide="arrow-up" class="icon icon-send"></i>
+                <span class="prompt-stop" aria-hidden="true"></span>
+              </button>
+            </div>
           </form>
-          <p class="chat-footnote" id="chat-footnote">
-            AI санал нь бүртгэгдсэн өгөгдөлд тулгуурлана. Хувийн, эмнэлгийн мэдээлэл бүү оруулаарай.
-          </p>
+          <p class="chat-footnote" id="chat-footnote">Хувийн, эмнэлгийн мэдээлэл бүү оруулаарай.</p>
         </section>
 
         <!-- Context -->

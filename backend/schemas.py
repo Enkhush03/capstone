@@ -7,7 +7,7 @@ API давхаргад зогсоно.
 """
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -71,6 +71,12 @@ class ChatRequest(BaseModel):
     student_id: str = Field(min_length=1, max_length=120)
     message: str = Field(min_length=1, max_length=2000)
     history: list[ChatMessage] = Field(default_factory=list, max_length=20)
+    # UI дээр сонгосон даалгавар; байхгүй бол мессежээс нь тодорхойлно.
+    capability: Optional[Literal[
+        "explain_prediction", "draft_message", "draft_email",
+        "conversation_questions", "intervention_plan", "follow_up",
+        "summarize_activity",
+    ]] = None
 
     @field_validator("message")
     @classmethod

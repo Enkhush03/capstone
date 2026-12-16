@@ -8,36 +8,67 @@
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geologica:wght@500;600;700&family=Literata:ital,opsz,wght@0,7..72,500;1,7..72,400&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles/tokens.css">
   <link rel="stylesheet" href="/styles/base.css">
   <link rel="stylesheet" href="/styles/layout.css">
   <link rel="stylesheet" href="/styles/components.css">
   <link rel="stylesheet" href="/styles/pages.css">
+  <link rel="stylesheet" href="/styles/landing.css">
 </head>
-<body>
-  <main class="login-page">
-    <!-- Зүүн тал: брэнд, зорилго, ёс зүйн тэмдэглэл -->
-    <section class="login-brand" aria-label="EarlySense танилцуулга">
+<body class="landing">
+  <main class="hero" id="hero">
+    <header class="hero-nav">
       <a class="brand" href="/" aria-label="EarlySense">
         <img src="/assets/logo-mark.svg" alt="" width="36" height="36">
         <span class="brand-name">EarlySense</span>
       </a>
+      <button class="hero-pill" type="button" data-open-auth>Нэвтрэх</button>
+    </header>
 
-      <div class="login-hero">
-        <h1>Эрт анзаар.<br><em>Ойлголттой</em> дэмж.</h1>
-        <p>Сурагч хэн дээр өнөөдөр анхаарал хэрэгтэйг нэг харцаар.</p>
+    <h1><span class="l1">Эрт анзаар,</span><span class="l2">ойлголттой дэмж.</span></h1>
+    <div class="hero-actions">
+      <button class="hero-btn dark" type="button" id="hero-demo">Демогоор үзэх <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 6h9M7 2.5 10.5 6 7 9.5"/></svg></button>
+      <button class="hero-btn light" type="button" data-open-auth>Бүртгүүлэх, нэвтрэх</button>
+    </div>
+
+    <!-- Эргэлдэх картууд (чимэглэл) -->
+    <div class="orbit" id="orbit" aria-hidden="true">
+      <div class="orbit-stage">
+        <div class="scene"><div class="world">
+          <div class="focus"><div class="focus-rise">
+            <p class="focus-tag">Жишээ дохио</p>
+            <p class="focus-name">Сурагч 523335</p>
+            <div class="focus-score"><strong>78%</strong><span>Өндөр эрсдэл</span></div>
+            <div class="focus-weeks"><span></span><span></span><span></span><span></span></div>
+            <p class="focus-note">4 дэх долоо хоногт идэвх тасарсан</p>
+          </div></div>
+          <div class="ringwrap"><div class="ring"><div class="ring-path"></div><div class="spin" id="orbit-spin"></div></div></div>
+        </div></div>
+
+        <div class="float-card left">
+          <span class="wave"><b></b><b></b><b></b><b></b><b></b></span>
+          <h4>Эхний 28 хоног</h4>
+        </div>
+        <div class="float-card right">
+          <span class="dots"><i></i><i></i><i></i></span>
+          <h4>Хэнээс эхлэх вэ</h4>
+        </div>
       </div>
+    </div>
 
-      <div class="login-signal" aria-hidden="true">
-        <span style="height:100%"></span><span style="height:74%"></span><span style="height:46%"></span><span class="last" style="height:14%"></span>
-      </div>
+    <div class="hero-badge" aria-hidden="true">
+      <svg class="turn" viewBox="0 0 96 96">
+        <defs><path id="badge-circle" d="M48 48m-38 0a38 38 0 1 1 76 0a38 38 0 1 1-76 0"/></defs>
+        <text><textPath href="#badge-circle" textLength="236">ЭРТ АНЗААР • ОЙЛГОЛТТОЙ ДЭМЖ •</textPath></text>
+      </svg>
+      <svg class="star" viewBox="-15 -15 30 30"><path d="M0-15C1-4 3-1.6 13 0C3 1.6 1 4 0 15C-1 4-3 1.6-13 0C-3-1.6-1-4 0-15Z" fill="#141414"/></svg>
+    </div>
 
-      <p class="login-foot">Демо систем (OULAD нээлттэй өгөгдөл). Оноо нь онош биш.</p>
-    </section>
+  </main>
 
-    <!-- Баруун тал: нэвтрэх / бүртгүүлэх карт -->
-    <section class="login-panel" aria-labelledby="login-title">
+  <dialog class="auth-dialog" id="auth-dialog" aria-labelledby="login-title">
+    <button class="auth-close" id="auth-close" type="button" aria-label="Хаах">&times;</button>
       <div class="login-card">
         <div class="auth-tabs" role="tablist" aria-label="Нэвтрэх эсвэл бүртгүүлэх">
           <button class="auth-tab is-active" id="tab-login" type="button" role="tab"
@@ -47,7 +78,6 @@
         </div>
 
         <h2 id="login-title">Тавтай морил</h2>
-        <p id="auth-subtitle">Имэйл, нууц үгээрээ нэвтэрнэ үү.</p>
 
         <!-- Нэвтрэх форм -->
         <form class="login-form" id="login-form" role="tabpanel" aria-labelledby="tab-login" novalidate>
@@ -82,9 +112,6 @@
             <i data-lucide="sparkles" class="icon"></i>
             Демо багшаар нэвтрэх
           </button>
-          <p class="hint" style="text-align:center;margin-top:-4px">
-            Демо бүртгэл нууц үг шаардахгүй (зөвхөн танилцуулгад).
-          </p>
         </form>
 
         <!-- Бүртгүүлэх форм -->
@@ -96,7 +123,6 @@
               <input class="input" id="register-name" name="name" type="text" maxlength="120"
                      placeholder="Жишээ: Батбаяр Энхбат" autocomplete="name" required>
             </div>
-            <p class="hint">Самбар болон профайлд харагдах нэр.</p>
           </div>
 
           <div class="field">
@@ -136,17 +162,12 @@
             Бүртгэл үүсгэх
           </button>
         </form>
-
-        <div class="login-demo-note">
-          <strong>Нууц үг</strong> нь сервер дээр PBKDF2 hash-аар хадгалагдана.
-          Браузер эсвэл логт ил гаргахгүй.
-        </div>
       </div>
-    </section>
-  </main>
+  </dialog>
 
   <script src="/assets/vendor/lucide.min.js" defer></script>
   <script src="/scripts/api.js" defer></script>
   <script src="/scripts/login.js" defer></script>
+  <script src="/scripts/landing.js" defer></script>
 </body>
 </html>

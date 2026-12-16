@@ -537,3 +537,19 @@ def test_activity_only_flag_marks_modules_without_early_assessments(client, auth
     flagged = next(i for i in items if i["activity_only"])
     profile = client.get(f"/api/students/{flagged['id']}", headers=auth_headers).json()
     assert profile["activity_only"] is True
+
+
+def test_assistant_honours_selected_capability(client, auth_headers):
+    """Сонгосон горим нь мессежийн түлхүүр үгээс давуу; буруу утга 422."""
+    student_id = client.get("/api/students", headers=auth_headers).json()["items"][0]["id"]
+    body = {
+        "student_id": student_id,
+        "message": "Эцэг эхэд нь бас дурдана уу",
+        "capability": "follow_up",
+    }
+    response = client.post("/api/assistant/chat", json=body, headers=auth_headers)
+    assert response.status_code == 200
+    assert response.json()["capability"] == "follow_up"
+
+    bad = client.post("/api/assistant/chat", json={**body, "capability": "delete"}, headers=auth_headers)
+    assert bad.status_code == 422
