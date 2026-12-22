@@ -90,7 +90,7 @@ flowchart TB
 
 - `assistant.py` — Gemini/OpenAI REST + offline fallback + disclosure.
 - `prompts.py` — системийн prompt, task төрөл.
-- `evaluation.py` — 20 тохиолдлын автомат үнэлгээ.
+- `evaluation.py` — 30 тохиолдлын автомат үнэлгээ (20 бүтэцтэй даалгавар + 10 чөлөөт асуулт, засвар, ангийн тойм).
 
 ### Database (`database/schema.sql`)
 

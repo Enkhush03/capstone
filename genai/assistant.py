@@ -11,6 +11,7 @@ EarlySense — GenAI туслахын үйлчилгээ.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from datetime import datetime, timezone
@@ -21,6 +22,8 @@ from config import settings
 from genai.retriever import retrieve
 from genai.prompts import (
     CAPABILITY_SUGGESTIONS,
+    CLASS_CAPABILITIES,
+    REMINDER_CAPABILITIES,
     SYSTEM_PROMPT,
     build_prompt,
     detect_capability,
@@ -28,6 +31,16 @@ from genai.prompts import (
     minimal_context,
     scan_safety,
 )
+
+GREETINGS = ("сайн уу", "сайн байна уу", "сайн байцгаана уу", "hello", "hi ", "мэнд")
+
+
+def _previous_reply(history: list[dict]) -> str | None:
+    """Түүхийн хамгийн сүүлийн AI хариулт (засвар хийхэд хэрэглэнэ)."""
+    for item in reversed(history):
+        if item.get("role") == "assistant" and item.get("content"):
+            return item["content"]
+    return None
 
 
 CACHE_TTL_SECONDS = 3600
@@ -66,7 +79,86 @@ class OfflineAssistant:
     provider = "offline-template"
     mode = "offline"
 
-    def reply(self, capability: str, message: str, context: dict) -> str:
+    def reply(
+        self, capability: str, message: str, context: dict, previous: str | None = None
+    ) -> str:
+        if "хамгийн эрсдэлтэй сурагчид" in context:
+            return self._class_reply(capability, message, context, previous)
+        if capability == "revise":
+            return self._revise(message, previous)
+        if capability == "answer":
+            return self._answer(message, context)
+        return self._structured(capability, message, context)
+
+    @staticmethod
+    def _revise(message: str, previous: str | None) -> str:
+        """Дүрэмд суурилсан горим нь зөвхөн товчилж чадна (өнгө аяс, хэлийг өөрчлөхгүй)."""
+        if not previous:
+            return "Засах өмнөх хариулт олдсонгүй. Эхлээд хүссэн зүйлээ бичнэ үү."
+        paragraphs = [p.strip() for p in previous.split("\n\n") if p.strip()]
+        quoted = [p for p in paragraphs if "«" in p]
+        short = quoted[:1] or paragraphs[:2]
+        return (
+            "\n\n".join(short)
+            + "\n\n(Дүрэмд суурилсан горимд зөвхөн товчилж чадна; өнгө аяс, хэлийг "
+            "өөрчлөхийн тулд GenAI түлхүүр тохируулна уу.)"
+        )
+
+    @staticmethod
+    def _answer(message: str, context: dict) -> str:
+        student = context.get("student_ref", "сурагч")
+        risk = context.get("risk", {})
+        text = " ".join(message.lower().split())
+        if any(text.startswith(g) for g in GREETINGS):
+            return (
+                f"Сайн байна уу! Би {student}-ийн эрсдэлийн дохиог тайлбарлах, мессеж, имэйл, "
+                "ярилцлагын асуулт, дэмжлэгийн төлөвлөгөө бэлтгэхэд тусална."
+            )
+        features = [f.get("нэр") for f in context.get("top_features", [])[:2] if f.get("нэр")]
+        assessment = context.get("assessment", {})
+        due = int(assessment.get("дуусах") or 0)
+        missed = max(0, due - int(assessment.get("илгээсэн") or 0))
+        lines = [
+            f"{student}-ийн эрсдэлийн дохио {risk.get('category_mn', 'тодорхойгүй')} "
+            f"({_percent(risk.get('score'))}) байна."
+        ]
+        if features:
+            lines.append("Хамгийн их нөлөөлсөн үзүүлэлт: " + ", ".join(features) + ".")
+        if missed:
+            lines.append(f"{due} үнэлгээнээс {missed} нь хоцорсон.")
+        lines.append(
+            "Дүрэмд суурилсан горим чөлөөт асуултыг бүрэн ойлгохгүй тул доорх "
+            "горимуудаас (Тайлбар, Мессеж, Төлөвлөгөө) сонгоно уу."
+        )
+        return " ".join(lines)
+
+    @staticmethod
+    def _class_reply(capability: str, message: str, context: dict, previous: str | None) -> str:
+        if capability == "revise":
+            return OfflineAssistant._revise(message, previous)
+        dist = context.get("эрсдэлийн хуваарилалт", {})
+        top = context.get("хамгийн эрсдэлтэй сурагчид", [])
+        lines = [
+            f"Нийт {context.get('нийт сурагч', 0)} сурагчаас өндөр эрсдэлтэй {dist.get('өндөр', 0)}, "
+            f"дунд {dist.get('дунд', 0)}, бага {dist.get('бага', 0)}. "
+            f"{context.get('дэмжлэг авч буй', 0)} нь дэмжлэг авч байна.",
+        ]
+        if top:
+            lines += ["", "Эхний ээлжинд анхаарах сурагчид:"]
+            for i, s in enumerate(top[:5], start=1):
+                note = []
+                if s.get("хоцорсон үнэлгээ"):
+                    note.append(f"{s['хоцорсон үнэлгээ']} үнэлгээ хоцорсон")
+                note.append(f"28 хоногоос {s.get('идэвхтэй өдөр (28-аас)', 0)} өдөр идэвхтэй")
+                if s.get("дэмжлэг авч байгаа"):
+                    note.append("дэмжлэг авч байгаа")
+                lines.append(
+                    f"{i}. {s.get('код')} — эрсдэл {_percent(s.get('эрсдэл'))}; " + ", ".join(note) + "."
+                )
+        lines += ["", "Эрсдэл бол дохио; дарааллыг багш та өөрөө шийднэ."]
+        return "\n".join(lines)
+
+    def _structured(self, capability: str, message: str, context: dict) -> str:
         student = context.get("student_ref", "сурагч")
         risk = context.get("risk", {})
         weekly = context.get("weekly", [])
@@ -343,36 +435,58 @@ class AssistantService:
         self,
         message: str,
         history: list[dict],
-        student: dict,
+        student: dict | None,
         few_shot: bool = False,
         use_cache: bool = True,
         capability: str | None = None,
+        class_context: dict | None = None,
     ) -> dict:
         """
-        Оролт: багшийн мессеж, өмнөх чат, сурагчийн бүрэн profile.
+        Оролт: багшийн мессеж, өмнөх чат, сурагчийн profile (эсвэл None),
+        шаардлагатай үед ангийн хураангуй (`minimal_class_context`).
         Гаралт: хариулт + provider/mode + аюулгүй байдлын тайлан.
         """
         message = (message or "").strip()
         if not message:
             raise ValueError("Мессеж хоосон байна.")
-        capability = capability or detect_capability(message)
-        context = minimal_context(student)
-        knowledge = retrieve(message, k=3, extra=capability.replace('_', ' ') + ' ' + context.get('risk', {}).get('category_mn', ''))
-        prompt = build_prompt(capability, message, context, knowledge, few_shot=few_shot)
         history_clean = _clean_history(history)
+        previous = _previous_reply(history_clean)
+        capability = capability or detect_capability(
+            message, has_previous=previous is not None, has_student=student is not None
+        )
+        if capability == "revise" and previous is None:
+            capability = "answer"
+        if student is None and capability not in CLASS_CAPABILITIES:
+            raise ValueError("Энэ даалгаварт эхлээд сурагч сонгоно уу.")
+
+        use_class = student is None or capability == "class_overview"
+        if use_class:
+            if class_context is None:
+                raise ValueError("Ангийн мэдээлэл олдсонгүй.")
+            context = dict(class_context)
+            if student is not None:
+                context["сонгосон сурагч"] = student.get("student_code")
+            risk_hint = ""
+        else:
+            context = minimal_context(student)
+            risk_hint = context.get("risk", {}).get("category_mn", "") or ""
+        knowledge = retrieve(message, k=3, extra=capability.replace("_", " ") + " " + risk_hint)
+        prompt = build_prompt(
+            capability, message, context, knowledge, few_shot=few_shot, previous_reply=previous
+        )
 
         # Бодит provider-ийн хариуг (түүхгүй асуултад) хадгалж, давтан дуудлагыг
-        # хэмнэнэ: нэг сурагч + нэг асуулт + нэг загвар → нэг л удаа дуудна.
+        # хэмнэнэ. Түлхүүр нь prompt-ийн hash тул контекст, асуулт, даалгавар,
+        # few-shot-ийн аль нэг өөрчлөгдвөл шинээр дуудна.
         cache_key = None
         if use_cache and not history_clean and self.provider != "offline":
+            normalized = build_prompt(
+                capability, " ".join(message.lower().split()), context, knowledge, few_shot=few_shot
+            )
             cache_key = "|".join([
                 self.provider,
                 settings.gemini_model if self.provider == "gemini" else settings.openai_model,
-                str(context.get("student_ref")),
-                str(context.get("risk", {}).get("score")),
-                capability,
-                " ".join(message.lower().split()),
-                "few" if few_shot else "zero",
+                hashlib.sha256(normalized.encode("utf-8")).hexdigest(),
             ])
             hit = self._cache.get(cache_key)
             if hit and time.time() - hit[0] < CACHE_TTL_SECONDS:
@@ -383,9 +497,9 @@ class AssistantService:
         elif self.provider == "openai":
             text = self._call_openai(prompt, history_clean)
         else:
-            text = self.offline.reply(capability, message, context)
+            text = self.offline.reply(capability, message, context, previous)
 
-        text, safety = enforce_safety(text)
+        text, safety = enforce_safety(text, remind=capability in REMINDER_CAPABILITIES)
         # 7 хэсгийн бүтэцтэй эсэхийг UI-д мэдэгдэхээр тооцно.
         structure_hits = sum(
             1 for marker in ["Товч", "Ажиглагдсан", "Санал", "Жишээ", "Дараагийн", "Анхаар"]
@@ -405,7 +519,10 @@ class AssistantService:
             ),
             "safety": safety,
             "structure_score": structure_hits,
-            "suggestions": CAPABILITY_SUGGESTIONS.get(capability, []),
+            "suggestions": CAPABILITY_SUGGESTIONS.get(
+                "class_overview" if student is None else capability, []
+            ),
+            "scope": "class" if use_class else "student",
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "context_used": context,
             "sources": sorted({k["source"] for k in knowledge}),

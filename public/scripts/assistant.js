@@ -5,11 +5,25 @@
    ============================================================ */
 
 document.addEventListener("DOMContentLoaded", async () => {
-  let studentId = ES.queryParam("id");
+  // id байхгүй бол бүх ангийн түвшинд эхэлнэ ("Хэнээс эхлэх вэ?" гэх мэт асуулт).
+  let studentId = ES.queryParam("id") || "";
   let student = null;
   let meta = null;
   let sending = false;
   let messages = [];
+  let roster = []; // ангийн хураангуйд (сонгох жагсаалтаас)
+  const isClass = () => !studentId;
+
+  const CLASS_STARTERS = [
+    "Хэнтэй эхэлж уулзах вэ?",
+    "Аль сурагчдын идэвх буурсан бэ?",
+    "Эрсдэлийн хуваарилалт ямар байна?",
+  ];
+  const STUDENT_STARTERS = [
+    "Энэ сурагчид юунаас эхлэх вэ?",
+    "Эрсдэл нь юунаас болсон бэ?",
+    "Сүүлийн 2 долоо хоногт юу өөрчлөгдсөн бэ?",
+  ];
 
   const select = document.getElementById("context-student");
   const contextBody = document.getElementById("context-body");
@@ -19,6 +33,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const sendBtn = document.getElementById("chat-send");
   const sub = document.getElementById("chat-sub");
   const banner = document.getElementById("mode-banner");
+  const profileLink = document.getElementById("profile-link");
   const modeButtons = [...document.querySelectorAll("[data-mode]")];
   const defaultPlaceholder = input.placeholder;
   let activeMode = null; // сонгосон даалгаврын товч
@@ -100,7 +115,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         ${extra.disclosure ? `<p class="hint" style="margin-top:5px;max-width:60ch">${ES.escapeHtml(extra.disclosure)}</p>` : ""}
         ${role === "assistant" && !extra.intro ? `<div class="chat-actions">
           <button class="chat-action" type="button" data-act="copy" aria-label="Хариултыг хуулах"><i data-lucide="copy" class="icon"></i>Хуулах</button>
-          <button class="chat-action" type="button" data-act="note" aria-label="Тэмдэглэлд хадгалах"><i data-lucide="notebook-pen" class="icon"></i>Тэмдэглэлд</button>
+          ${extra.studentId ? `<button class="chat-action" type="button" data-act="note" aria-label="Тэмдэглэлд хадгалах"><i data-lucide="notebook-pen" class="icon"></i>Тэмдэглэлд</button>` : ""}
           <button class="chat-action" type="button" data-act="regen" aria-label="Хариултыг дахин үүсгэх"><i data-lucide="refresh-cw" class="icon"></i>Дахин</button>
         </div>` : ""}
         ${hasSuggestions ? `<div class="chat-suggest">
@@ -140,11 +155,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function saveNote(message, button) {
-    if (!studentId) return;
+    if (!message.studentId) return;
     const note = `[AI туслах] ${message.content}`.slice(0, 3900);
     button.disabled = true;
     try {
-      await ES.api.post(`/api/students/${encodeURIComponent(studentId)}/notes`, { note });
+      await ES.api.post(`/api/students/${encodeURIComponent(message.studentId)}/notes`, { note });
       markActionDone(button, "Хадгалсан");
       ES.toast("AI хариулт сурагчийн тэмдэглэлд хадгалагдлаа.", "success");
     } catch (error) {
@@ -209,23 +224,43 @@ document.addEventListener("DOMContentLoaded", async () => {
   function resetChat() {
     chatBox.innerHTML = "";
     messages = [];
-    if (!student) return;
-    const risk = student.prediction || {};
-    const category = risk.risk_category || "low";
-    const score = Number(risk.risk_score);
-    const riskMn = { low: "бага", moderate: "дунд", high: "өндөр" }[category] || "тодорхойгүй";
-    const percent = Number.isFinite(score) ? (score * 100).toFixed(0) : "—";
+    let subtitle;
+    let starters;
+    if (isClass()) {
+      subtitle = `Бүх анги · ${roster.length} сурагч`;
+      starters = CLASS_STARTERS;
+    } else {
+      if (!student) return;
+      const risk = student.prediction || {};
+      const category = risk.risk_category || "low";
+      const score = Number(risk.risk_score);
+      const riskMn = { low: "бага", moderate: "дунд", high: "өндөр" }[category] || "тодорхойгүй";
+      const percent = Number.isFinite(score) ? (score * 100).toFixed(0) : "—";
+      subtitle = `${student.full_name} · ${riskMn} эрсдэл ${percent}%`;
+      starters = STUDENT_STARTERS;
+    }
     chatBox.innerHTML = `
       <div class="ai-empty">
         <span class="ai-orb"><i data-lucide="sparkles" class="icon"></i></span>
-        <h2>Юу бэлтгэх вэ?</h2>
-        <p>${ES.escapeHtml(student.full_name)} · ${riskMn} эрсдэл ${percent}%</p>
+        <h2>${isClass() ? "Ангиасаа юу асуух вэ?" : "Юу бэлтгэх вэ?"}</h2>
+        <p>${ES.escapeHtml(subtitle)}</p>
+        <div class="chips ai-starters">${starters.map((s) =>
+          `<button class="starter" type="button" data-suggest="${ES.escapeHtml(s)}">${ES.escapeHtml(s)}</button>`).join("")}</div>
       </div>`;
     if (window.lucide) window.lucide.createIcons({ nodes: [chatBox] });
   }
 
   function updateSend() {
     sendBtn.disabled = sending || (!input.value.trim() && !activeMode);
+  }
+
+  /** Даалгаврын товчууд нэг сурагчид зориулагдсан тул ангийн горимд идэвхгүй. */
+  function updateModes() {
+    if (isClass() && activeMode) setMode(null);
+    modeButtons.forEach((b) => {
+      b.disabled = isClass();
+      b.title = isClass() ? "Эхлээд сурагч сонгоно уу" : b.querySelector("span")?.textContent || "";
+    });
   }
 
   function setMode(button) {
@@ -244,13 +279,30 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (sending) return;
     const text = input.value.trim() || activeMode?.dataset.starter;
     if (!text) return;
-    if (!student) { ES.toast("Эхлээд сурагч сонгоно уу.", "error"); return; }
+    if (!isClass() && !student) { ES.toast("Эхлээд сурагч сонгоно уу.", "error"); return; }
     const capability = activeMode?.dataset.mode;
     setMode(null);
     send(text, { capability });
   }
 
+  function renderClassContext() {
+    const count = (cat) => roster.filter((s) => s.risk_category === cat).length;
+    const down = roster.filter((s) => s.trend === "down").length;
+    sub.textContent = `Бүх анги · ${roster.length} сурагч`;
+    profileLink.classList.add("hidden");
+    contextBody.innerHTML = `
+      <p class="hint">AI-д сурагчдын код, эрсдэл, гол үзүүлэлтийн хураангуй л очно. Нэр илгээхгүй.</p>
+      <div class="context-stats mt-4">
+        <div class="context-stat"><small>Өндөр эрсдэл</small><strong>${count("high")}</strong></div>
+        <div class="context-stat"><small>Дунд эрсдэл</small><strong>${count("moderate")}</strong></div>
+        <div class="context-stat"><small>Бага эрсдэл</small><strong>${count("low")}</strong></div>
+        <div class="context-stat"><small>Идэвх буурсан</small><strong>${down}</strong></div>
+      </div>`;
+  }
+
   function renderContext() {
+    if (isClass()) { renderClassContext(); return; }
+    profileLink.classList.remove("hidden");
     if (!student) {
       contextBody.innerHTML = `<p class="hint">Сурагч сонгоно уу.</p>`;
       return;
@@ -289,7 +341,13 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function loadStudent() {
-    if (!studentId) return;
+    updateModes();
+    if (isClass()) {
+      student = null;
+      renderContext();
+      resetChat();
+      return;
+    }
     contextBody.innerHTML = `<div class="skeleton" style="height:120px"></div>`;
     try {
       student = await ES.api.get(`/api/students/${encodeURIComponent(studentId)}`);
@@ -338,11 +396,12 @@ document.addEventListener("DOMContentLoaded", async () => {
         ES.api.get("/api/students?page=2&page_size=50&sort=risk_desc"),
       ]);
       const items = [...first.items, ...second.items];
-      select.innerHTML = items.map((s) =>
+      roster = items;
+      if (!items.length) { select.innerHTML = `<option value="">Сурагч байхгүй</option>`; return; }
+      select.innerHTML = `<option value="">Бүх анги (${items.length} сурагч)</option>` + items.map((s) =>
         `<option value="${ES.escapeHtml(s.id)}">${ES.escapeHtml(s.full_name)} · ${ES.escapeHtml(s.student_code)}</option>`
       ).join("");
-      if (!items.length) { select.innerHTML = `<option value="">Сурагч байхгүй</option>`; return; }
-      if (!items.some((s) => s.id === studentId)) studentId = items[0].id;
+      if (studentId && !items.some((s) => s.id === studentId)) studentId = "";
       select.value = studentId;
       await loadStudent();
     } catch (error) {
@@ -351,7 +410,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   async function send(message, { echo = true, capability } = {}) {
-    if (sending || !student) return;
+    if (sending || (!isClass() && !student)) return;
+    const askedFor = studentId; // хариу ирэх хооронд сурагч солигдож болно
     const text = String(message || "").trim();
     if (!text) return;
     sending = true;
@@ -370,19 +430,23 @@ document.addEventListener("DOMContentLoaded", async () => {
     typingNode();
     try {
       const data = await ES.api.post("/api/assistant/chat", {
-        student_id: studentId,
+        ...(askedFor ? { student_id: askedFor } : {}),
         message: text,
         history,
         ...(capability ? { capability } : {}),
       });
       removeTyping();
+      if (askedFor !== studentId) return; // хариу ирэхээс өмнө өөр сурагч сонгосон
       const typeLabel = {
+        explain_prediction: "Тайлбар",
         draft_message: "Мессеж",
         draft_email: "Имэйл",
         conversation_questions: "Асуулт",
         intervention_plan: "Төлөвлөгөө",
         follow_up: "Follow-up",
         summarize_activity: "Хураангуй",
+        revise: "Засвар",
+        class_overview: "Анги",
       }[data.capability];
       addMessage("assistant", data.reply, {
         mode: data.mode,
@@ -392,12 +456,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         sources: data.sources || [],
         source: text,
         sourceCapability: capability,
+        studentId: askedFor,
       });
       if (data.safety && data.safety.flags && data.safety.flags.length) {
         ES.toast("AI хариултад багш шалгах шаардлагатай хэллэг илэрлээ.", "error");
       }
     } catch (error) {
       removeTyping();
+      if (askedFor !== studentId) return;
       addMessage("assistant", `Алдаа гарлаа: ${error.message}\n\n«Дахин» товчоор дахин оролдоно уу.`, {
         flag: "Алдаа",
         source: text,
@@ -443,6 +509,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     studentId = select.value;
     const url = new URL(window.location.href);
     if (studentId) url.searchParams.set("id", studentId);
+    else url.searchParams.delete("id");
     window.history.replaceState({}, "", url);
     loadStudent();
   });

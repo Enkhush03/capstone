@@ -25,6 +25,8 @@
 .ai-orb .icon { width: 26px; height: 26px; }
 .ai-empty h2 { margin-top: 22px; font-size: clamp(26px, 3.2vw, 38px); letter-spacing: -.03em; color: #16181C; }
 .ai-empty p { margin-top: 8px; font-size: 14.5px; color: #35424F; }
+.ai-starters { justify-content: center; max-width: 560px; margin: 20px auto 0; }
+.ai-starters .starter { border-color: rgba(255,255,255,.7); background: rgba(255,255,255,.72); color: #1F2B36; font-size: 13px; }
 
 /* Бичих хайрцаг */
 .prompt-box {
@@ -83,6 +85,9 @@
   background: color-mix(in srgb, var(--mode) 15%, transparent);
 }
 .prompt-mode.is-active .icon { transform: rotate(360deg) scale(1.1); }
+.prompt-mode:disabled { opacity: .35; cursor: not-allowed; }
+.prompt-mode:disabled:hover { color: #9CA3AF; }
+.prompt-mode:disabled:hover .icon { transform: none; }
 .prompt-mode:focus-visible, .prompt-send:focus-visible { outline: 2px solid #E5E7EB; outline-offset: 2px; }
 .prompt-divider { width: 1.5px; height: 20px; background: linear-gradient(to top, transparent, rgba(155,135,245,.7), transparent); }
 

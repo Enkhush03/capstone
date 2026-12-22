@@ -68,15 +68,22 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    student_id: str = Field(min_length=1, max_length=120)
+    # Хоосон бол бүх ангийн түвшинд (сурагч сонгоогүй) асууна.
+    student_id: Optional[str] = Field(default=None, max_length=120)
     message: str = Field(min_length=1, max_length=2000)
     history: list[ChatMessage] = Field(default_factory=list, max_length=20)
     # UI дээр сонгосон даалгавар; байхгүй бол мессежээс нь тодорхойлно.
     capability: Optional[Literal[
-        "explain_prediction", "draft_message", "draft_email",
+        "answer", "explain_prediction", "draft_message", "draft_email",
         "conversation_questions", "intervention_plan", "follow_up",
-        "summarize_activity",
+        "summarize_activity", "revise", "class_overview",
     ]] = None
+
+    @field_validator("student_id")
+    @classmethod
+    def blank_student_is_none(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        return value or None
 
     @field_validator("message")
     @classmethod

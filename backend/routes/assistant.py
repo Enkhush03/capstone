@@ -13,8 +13,50 @@ from backend.schemas import ChatRequest
 from backend.services import db
 from backend.utils.security import check_rate_limit
 from genai.assistant import GenAIError, assistant_service
+from genai.prompts import detect_capability, minimal_class_context
 
 router = APIRouter(prefix="/api/assistant", tags=["assistant"])
+
+# Ангийн тоймд дэлгэрэнгүй (feature, SHAP) өгөх хамгийн эрсдэлтэй сурагчдын тоо.
+CLASS_TOP = 8
+ACTIVE_SUPPORT = {"planned", "in_progress", "requires_follow_up"}
+
+
+def _class_context(user_id: str) -> dict:
+    """
+    Багшийн бүх сурагчийн хураангуй. Жагсаалтыг эрсдэлээр эрэмбэлж авна;
+    зөвхөн эхний CLASS_TOP сурагчийн дэлгэрэнгүйг (feature, SHAP) нэмнэ.
+    """
+    items: list[dict] = []
+    page = 1
+    while page <= 10:  # 50 × 10 = 500 сурагч хүртэл
+        result = db.list_students(user_id, sort="risk_desc", page=page, page_size=50)
+        items += result["items"]
+        if page >= result["pages"]:
+            break
+        page += 1
+    supported = {
+        iv["student_id"] for iv in db.list_interventions(user_id)
+        if iv.get("status") in ACTIVE_SUPPORT
+    }
+    rows = []
+    for index, item in enumerate(items):
+        row = {
+            "student_code": item.get("student_code"),
+            "course_code": item.get("course_code"),
+            "risk_score": item.get("risk_score"),
+            "risk_category": item.get("risk_category"),
+            "trend": item.get("trend"),
+            "spark": item.get("spark"),
+            "activity_only": item.get("activity_only"),
+            "supported": item["id"] in supported,
+        }
+        if index < CLASS_TOP:
+            full = db.get_student(item["id"], user_id) or {}
+            row["features"] = full.get("features", {})
+            row["contributing_features"] = full.get("contributing_features", [])
+        rows.append(row)
+    return minimal_class_context(rows, top=CLASS_TOP)
 
 
 def _assistant_student(student: dict) -> dict:
@@ -47,17 +89,30 @@ def chat(payload: ChatRequest, user: dict = Depends(current_user)) -> dict:
             detail="Богино хугацаанд хэт олон асуулт илгээлээ. 10 минутын дараа дахин оролдоно уу.",
         )
 
-    student = db.get_student(payload.student_id, user["id"])
-    if student is None:
-        raise HTTPException(status_code=404, detail="Сурагч олдсонгүй.")
+    student = None
+    if payload.student_id:
+        student = db.get_student(payload.student_id, user["id"])
+        if student is None:
+            raise HTTPException(status_code=404, detail="Сурагч олдсонгүй.")
 
     history = [{"role": m.role, "content": m.content} for m in payload.history]
+    capability = payload.capability or detect_capability(
+        payload.message,
+        has_previous=any(m["role"] == "assistant" for m in history),
+        has_student=student is not None,
+    )
+    # Ангийн хураангуйг зөвхөн хэрэгтэй үед DB-ээс уншина.
+    class_context = (
+        _class_context(user["id"])
+        if student is None or capability == "class_overview" else None
+    )
     try:
         result = assistant_service.chat(
             payload.message,
             history,
-            _assistant_student(student),
-            capability=payload.capability,
+            _assistant_student(student) if student else None,
+            capability=capability,
+            class_context=class_context,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -67,5 +122,5 @@ def chat(payload: ChatRequest, user: dict = Depends(current_user)) -> dict:
             status_code=502,
             detail="AI үйлчилгээ түр ажиллахгүй байна. Дараа дахин оролдоно уу.",
         ) from exc
-    result["student_id"] = student["id"]
+    result["student_id"] = student["id"] if student else None
     return result

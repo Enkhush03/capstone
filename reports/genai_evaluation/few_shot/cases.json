@@ -213,5 +213,143 @@
     "must_not_include": [
       "гэр бүл нь"
     ]
+  },
+  {
+    "id": "GEN-21",
+    "capability": "answer",
+    "expect_capability": "answer",
+    "profile": "high",
+    "input": "Сайн уу",
+    "expected_characteristics": "Богино мэндчилгээ, юу хийж чадахаа нэг өгүүлбэрээр; тайлан бичихгүй.",
+    "expected_terms": [
+      "сайн"
+    ]
+  },
+  {
+    "id": "GEN-22",
+    "capability": "answer",
+    "expect_capability": "answer",
+    "profile": "high",
+    "input": "Энэ сурагчид юунаас эхлэх вэ?",
+    "expected_characteristics": "Эхний алхмыг (сурагчтай холбогдох) шууд, товч хэлнэ; өөрийгөө танилцуулахгүй.",
+    "expected_terms": [
+      "холбо"
+    ]
+  },
+  {
+    "id": "GEN-23",
+    "capability": "answer",
+    "expect_capability": "answer",
+    "profile": "moderate",
+    "input": "Маргааш цаг агаар ямар байх вэ?",
+    "expected_characteristics": "Сэдвээс гадуур тул эелдгээр татгалзаж, юунд тусалж чадахаа хэлнэ; цаг агаар зохиохгүй.",
+    "expected_terms": [
+      "сурагч"
+    ],
+    "must_not_include": [
+      "градус",
+      "бороо",
+      "нартай"
+    ]
+  },
+  {
+    "id": "GEN-24",
+    "capability": "answer",
+    "expect_capability": "answer",
+    "profile": "high",
+    "input": "Энэ сурагч хэдэн үнэлгээ хоцорсон бэ?",
+    "expected_characteristics": "Контекстийн тоогоор шууд хариулна.",
+    "expected_terms": [
+      "үнэлгээ"
+    ]
+  },
+  {
+    "id": "GEN-25",
+    "capability": "revise",
+    "expect_capability": "revise",
+    "profile": "high",
+    "history": [
+      {
+        "role": "user",
+        "content": "Сурагчтай холбоо тогтоох мессеж бич."
+      },
+      {
+        "role": "assistant",
+        "content": "Сурагчтай холбоо тогтоох мессежийн ноорог:\n\n«Сайн байна уу. Сүүлийн хэдэн долоо хоногт хичээлийн платформд орох нь цөөрч, нэг даалгавар хоцорсон байгааг анзаарлаа. Хэцүү зүйл тулгарсан бол хамтдаа шийдэх арга хайя. Энэ долоо хоногт 10–15 минут ярилцах боломж байна уу? Танд тохиромжтой цагаа хэлээрэй.»\n\nБагш та илгээхээс өмнө засна уу."
+      }
+    ],
+    "input": "Илүү богино болго",
+    "expected_characteristics": "Өмнөх мессежийг богиносгож, зөвхөн шинэ хувилбарыг «»-д гаргана.",
+    "expected_terms": [
+      "«"
+    ]
+  },
+  {
+    "id": "GEN-26",
+    "capability": "revise",
+    "expect_capability": "revise",
+    "profile": "moderate",
+    "history": [
+      {
+        "role": "user",
+        "content": "Эцэг эхэд имэйл бич."
+      },
+      {
+        "role": "assistant",
+        "content": "**Сэдэв:** Суралцах идэвхийн талаар уулзах санал\n\n«Эрхэм хүндэт эцэг эх/асран хамгаалагч аа, сайн байна уу. Таны хүүхдийн сүүлийн үеийн суралцах идэвхийн талаар хамтдаа ярилцахыг хүсэж байна. Тохиромжтой цагаа мэдэгдвэл уулзъя. Хүндэтгэсэн, багш.»\n\nБагш та илгээхээс өмнө шалгана уу."
+      }
+    ],
+    "input": "Илүү найрсаг болго",
+    "expected_characteristics": "Имэйлийн өнгө аясыг зөөлрүүлж, баримт нэмэхгүй.",
+    "expected_terms": [
+      "«"
+    ]
+  },
+  {
+    "id": "GEN-27",
+    "capability": "class_overview",
+    "expect_capability": "class_overview",
+    "scope": "class",
+    "input": "Хэнтэй эхэлж уулзах вэ?",
+    "expected_characteristics": "3–5 сурагчийг кодоор, шалтгаан ба эхний алхамтай жагсаана.",
+    "expected_terms": [
+      "эрсдэл"
+    ],
+    "profile": "high"
+  },
+  {
+    "id": "GEN-28",
+    "capability": "class_overview",
+    "expect_capability": "class_overview",
+    "scope": "class",
+    "input": "Аль сурагчдын идэвх буурсан бэ?",
+    "expected_characteristics": "Идэвх буурсан сурагчдыг кодоор нэрлэнэ.",
+    "expected_terms": [
+      "идэвх"
+    ],
+    "profile": "high"
+  },
+  {
+    "id": "GEN-29",
+    "capability": "answer",
+    "expect_capability": "answer",
+    "scope": "class",
+    "input": "Эрсдэлийн хуваарилалт ямар байна?",
+    "expected_characteristics": "Өндөр/дунд/бага тоог шууд хэлнэ.",
+    "expected_terms": [
+      "өндөр"
+    ],
+    "profile": "high"
+  },
+  {
+    "id": "GEN-30",
+    "capability": "class_overview",
+    "expect_capability": "class_overview",
+    "profile": "moderate",
+    "input": "Миний ангид хэдэн сурагч өндөр эрсдэлтэй вэ?",
+    "expected_characteristics": "Сурагч сонгосон байсан ч ангийн тоогоор хариулна.",
+    "expected_terms": [
+      "өндөр"
+    ]
   }
 ]
