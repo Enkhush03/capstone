@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="/styles/layout.css">
   <link rel="stylesheet" href="/styles/components.css">
   <link rel="stylesheet" href="/styles/pages.css">
+  <link rel="stylesheet" href="/styles/interventions.css">
 </head>
 <body>
   <div id="app" data-page="interventions">
@@ -37,17 +38,20 @@
         <article class="card kpi"><div class="skeleton" style="height:34px;width:50%"></div><div class="skeleton" style="height:14px;width:70%"></div></article>
       </section>
 
-      <div class="row-between mt-6">
-        <p class="hint" id="board-note">Ачаалж байна…</p>
-        <div class="tabs" role="tablist" aria-label="Харах горим">
-          <button class="tab active" type="button" role="tab" aria-selected="true" data-view="all">Бүгд</button>
-          <button class="tab" type="button" role="tab" aria-selected="false" data-view="open">Нээлттэй</button>
-          <button class="tab" type="button" role="tab" aria-selected="false" data-view="completed">Дууссан</button>
+      <section class="deal-stage mt-6" id="deal-stage" aria-label="Интервенцийн самбар">
+        <div class="deal-bloom" aria-hidden="true"></div>
+        <div class="deal-light" aria-hidden="true"></div>
+        <div class="deal-bar">
+          <p class="hint" id="board-note">Ачаалж байна…</p>
+          <div class="tabs" role="tablist" aria-label="Харах горим">
+            <button class="tab active" type="button" role="tab" aria-selected="true" data-view="all">Бүгд</button>
+            <button class="tab" type="button" role="tab" aria-selected="false" data-view="open">Нээлттэй</button>
+            <button class="tab" type="button" role="tab" aria-selected="false" data-view="completed">Дууссан</button>
+          </div>
         </div>
-      </div>
-
-      <section class="kanban mt-4" id="kanban" aria-label="Интервенцийн самбар">
-        <div class="kanban-col"><div class="kanban-empty">Ачаалж байна…</div></div>
+        <div class="kanban" id="kanban">
+          <div class="kanban-col"><div class="kanban-empty">Ачаалж байна…</div></div>
+        </div>
       </section>
 
       <p class="method-note mt-6">Онош, гутаан доромжлол, шаардлагагүй хувийн мэдээлэл бүү бичээрэй.</p>

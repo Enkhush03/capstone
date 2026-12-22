@@ -1,0 +1,145 @@
+/* ============================================================
+   EarlySense — Дэмжлэгийн самбар: «card deal» (цэвэр CSS)
+   Картууд доод булангаас эргэлдэн нисч ирж байрандаа буух үедээ
+   гэрлээр (teal) дүүрч, буусны дараа арилна. Тайзны ард гэрэл
+   хулганыг дагаж, баганын завсраар гэрэлтэнэ.
+   JS: --form (буусан хувь), --gx/--gy (гэрэл), --fill/--sh/--edge (карт).
+   ============================================================ */
+
+.deal-stage {
+  --tint: #0B7A75;
+  --tint-ink: #FFFFFF;
+  --shade: #031018;
+  --form: 0;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 22px 22px 26px;
+  border-radius: 28px;
+  background: #0A1620;
+  color: #E7F0F3;
+  box-shadow: 0 30px 70px -40px rgba(6, 18, 26, .75);
+}
+
+/* Доороос нэмэгдэх гэрлийн туяа: картууд буух тусам тодорно. */
+.deal-bloom {
+  position: absolute;
+  z-index: -2;
+  inset: auto -20% 0;
+  height: 120%;
+  pointer-events: none;
+  opacity: calc(.08 + var(--form) * .5);
+  translate: 0 calc((1 - var(--form)) * 16%);
+  background: radial-gradient(55% 58% at 50% 100%,
+    #DCF1EE 0%, #8FE0D5 12%, #2FB3A6 28%, #0B7A75 44%, #0A4F52 62%, #0B2630 80%, transparent 96%);
+}
+
+/* Хулганыг дагах гэрэл. */
+.deal-light {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  opacity: calc(var(--form) * .85);
+  background: radial-gradient(circle 30vmax at var(--gx, 50%) var(--gy, 50%),
+    color-mix(in srgb, var(--tint) 75%, white) 0%,
+    color-mix(in srgb, var(--tint) 40%, transparent) 36%,
+    transparent 70%);
+}
+
+.deal-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.deal-bar .hint { color: rgba(231, 240, 243, .72); }
+.deal-bar .hint strong { color: #FFFFFF; }
+.deal-stage .tabs { background: rgba(255, 255, 255, .07); border-color: rgba(255, 255, 255, .12); }
+.deal-stage .tab { color: rgba(231, 240, 243, .72); }
+.deal-stage .tab:hover { color: #FFFFFF; }
+.deal-stage .tab.active { background: #FFFFFF; color: var(--navy); }
+
+/* Багана: бараан шил. */
+.deal-stage .kanban { gap: 16px; }
+.deal-stage .kanban-col {
+  --col: #5CC5B8;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, .045);
+  backdrop-filter: blur(6px);
+}
+.deal-stage .kanban-col[data-status="in_progress"] { --col: #F2B33D; }
+.deal-stage .kanban-col[data-status="requires_follow_up"] { --col: #F0715A; }
+.deal-stage .kanban-col[data-status="completed"] { --col: #7ED6A6; }
+.deal-stage .kanban-head { padding: 2px 4px 12px; }
+.deal-stage .kanban-title { color: #F2F7F9; font-size: 13px; }
+.deal-stage .kanban-title .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--col); box-shadow: 0 0 0 4px color-mix(in srgb, var(--col) 22%, transparent); }
+.deal-stage .kanban-count { background: rgba(255, 255, 255, .1); color: #FFFFFF; }
+.deal-stage .kanban-list { gap: 10px; }
+.deal-stage .kanban-empty { color: rgba(231, 240, 243, .6); border-color: rgba(255, 255, 255, .16); border-radius: 14px; }
+
+/* Карт: нүүр нь --deal-* хувьсагчаар будагдана, тиймээс гэрлээр дүүрсэн хуулбар нь өөр өнгөтэй. */
+.deal-card {
+  position: relative;
+  display: block;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 16px;
+  background: #FFFFFF;
+  box-shadow: 0 14px 34px -22px rgba(0, 0, 0, .8);
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  transition: box-shadow .2s ease, translate .2s ease;
+}
+.deal-card:hover { transform: none; translate: 0 -2px; box-shadow: 0 20px 40px -20px rgba(0, 0, 0, .85); }
+.deal-card:focus-visible { outline: 2px solid var(--sage); outline-offset: 3px; }
+.deal-face {
+  display: grid;
+  gap: 8px;
+  padding: 14px;
+  background: var(--deal-bg, #FFFFFF);
+  color: var(--deal-ink, #0E1B26);
+}
+.deal-tint {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --deal-bg: var(--tint);
+  --deal-ink: var(--tint-ink);
+  --deal-mute: color-mix(in srgb, var(--tint-ink) 76%, transparent);
+  --deal-line: rgba(255, 255, 255, .22);
+  --deal-chip: rgba(255, 255, 255, .16);
+  --deal-chip-ink: #FFFFFF;
+  -webkit-mask-image: radial-gradient(circle at 100% 0%, #000 calc(var(--fill, 0) * 150% - 40%), transparent calc(var(--fill, 0) * 150%));
+  mask-image: radial-gradient(circle at 100% 0%, #000 calc(var(--fill, 0) * 150% - 40%), transparent calc(var(--fill, 0) * 150%));
+}
+.deal-shade, .deal-edge { position: absolute; inset: 0; pointer-events: none; }
+.deal-shade { background: var(--shade); opacity: var(--sh, 0); }
+.deal-edge { background: linear-gradient(var(--edge-dir, 270deg), var(--shade), transparent 45%); opacity: var(--edge, 0); }
+
+.deal-card .kanban-card-top { align-items: center; flex-wrap: wrap; row-gap: 6px; }
+.deal-type {
+  display: inline-flex; align-items: center; gap: 6px;
+  white-space: nowrap;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--deal-chip, color-mix(in srgb, var(--col) 18%, #FFFFFF));
+  color: var(--deal-chip-ink, #0E1B26);
+  font-size: 12px; font-weight: 600;
+}
+.deal-type .icon { width: 13px; height: 13px; }
+.deal-due { font-size: 12px; font-weight: 600; color: var(--deal-mute, #586573); white-space: nowrap; }
+.deal-due.soon { color: var(--deal-ink, #9A5B00); }
+.deal-due.late { color: var(--deal-ink, #B42A14); }
+.deal-card .kanban-student { margin-top: 2px; font-family: var(--font-display); font-size: 15px; color: var(--deal-ink, #0E1B26); }
+.deal-card .kanban-code { color: var(--deal-mute, #586573); }
+.deal-card .kanban-desc { color: var(--deal-mute, #3F4E5B); font-size: 12.5px; }
+.deal-card .kanban-foot { border-top-color: var(--deal-line, #E8EDF0); color: var(--deal-mute, #586573); }
+.deal-card .kanban-foot .icon { width: 13px; height: 13px; vertical-align: -2px; }
+.deal-done { display: inline-flex; align-items: center; gap: 4px; color: var(--deal-ink, #1B6644); font-weight: 600; white-space: nowrap; }
+.deal-card .kanban-foot > span:first-child { min-width: 0; }
+
+@media (max-width: 640px) {
+  .deal-stage { padding: 14px 12px 18px; border-radius: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .deal-card { transition: none; }
+}
