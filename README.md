@@ -223,7 +223,7 @@ EarlySense нь:
 | DB (production) | PostgreSQL / Supabase | `database/schema.sql` бэлэн |
 | ML | scikit-learn, XGBoost, SHAP, joblib, pandas, numpy | Бодит сургалт |
 | GenAI | Gemini REST / OpenAI REST | Түлхүүргүй үед offline fallback |
-| Тест | pytest, FastAPI TestClient | 53 тест |
+| Тест | pytest, FastAPI TestClient | 91 тест |
 | Auth (демо) | HMAC-SHA256 токен | 12 цаг |
 | Auth (production) | Supabase Auth JWT | Загварчилсан |
 
@@ -911,7 +911,7 @@ python -c "from backend.services import db; print(db.init_db(force_seed=True))"
 python -m pytest
 ```
 
-Одоогийн үр дүн: **53 passed**.
+Одоогийн үр дүн: **91 passed**.
 
 Тестууд:
 
@@ -924,6 +924,10 @@ python -m pytest
   missing/negative утга, risk band.
 - `tests/test_genai_extras.py` — cache, few-shot, rubric, offline хариултын
   хувь/санал/тохирсон төлөвлөгөө, SHAP орлуулагч.
+- `tests/test_assistant_routing.py` — AI туслахын даалгавар чиглүүлэлт, засвар,
+  анги хэмжээний горим, аюулгүй байдлын үгүйсгэл.
+- `tests/test_demo_restore.py` — демо DB шинэчлэгдсэний дараах сэргээлт
+  (давхардалгүй upsert, бусдын өгөгдөлд бичихгүй, token-оос профайл сэргээх).
 - `tests/conftest.py` — түр DB (бодит `data/earlysense_demo.db`-г өөрчлөхгүй).
 
 ### Frontend холбоос

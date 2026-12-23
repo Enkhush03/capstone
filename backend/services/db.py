@@ -214,6 +214,8 @@ def init_db(force_seed: bool = False) -> dict:
         teacher = conn.execute("SELECT id FROM profiles LIMIT 1").fetchone()
         if teacher is None:
             count = seed_demo(conn)
+            global _seed_stamp
+            _seed_stamp = None  # шинэ seed → browser-ийн сэргээлтийг дахин өдөөнө
         else:
             count = {"seeded": False}
     return count
@@ -240,8 +242,16 @@ def create_teacher(full_name: str, email: str, password_hash: str) -> dict:
     now = _now()
     with connect() as conn:
         exists = conn.execute(
-            "SELECT 1 FROM profiles WHERE email = ?", (email,)
+            "SELECT id, password_hash FROM profiles WHERE email = ?", (email,)
         ).fetchone()
+        if exists is not None and exists["password_hash"] == RESTORED_PASSWORD_MARK:
+            # Демо DB шинэчлэгдсэний дараа token-оос сэргээсэн бүртгэл: нууц үг
+            # алга болсон тул эзэн нь дахин бүртгүүлж нууц үгээ тогтооно.
+            conn.execute(
+                "UPDATE profiles SET full_name=?, password_hash=?, updated_at=? WHERE id=?",
+                (full_name, password_hash, now, exists["id"]),
+            )
+            return dict(conn.execute("SELECT * FROM profiles WHERE id = ?", (exists["id"],)).fetchone())
         if exists is not None:
             raise DuplicateEmail(email)
         try:
@@ -1001,6 +1011,160 @@ def seed_demo(conn: sqlite3.Connection) -> dict:
     conn.execute("INSERT OR REPLACE INTO app_meta (key, value) VALUES (?,?)",
                  ("seeded_at", now))
     return {"seeded": True, "students": len(students), "courses": len(course_ids)}
+
+
+# ------------------------------------------------------------------
+# Демо сэргээлт (serverless /tmp DB шинэчлэгдсэн үед)
+# ------------------------------------------------------------------
+# Token-оос дахин үүсгэсэн профайлын нууц үгийн тэмдэглэгээ. PBKDF2 формат биш
+# тул нууц үгээр нэвтрэх боломжгүй, demo-login ч татгалзана.
+RESTORED_PASSWORD_MARK = "restored$"
+
+_seed_stamp: str | None = None
+
+
+def seed_stamp() -> str | None:
+    """
+    Энэ DB хэзээ демо өгөгдлөөр дүүргэгдсэнийг буцаана. Browser үүнийг
+    харьцуулж DB шинэчлэгдсэнийг мэдээд өөрийн өөрчлөлтийг сэргээнэ.
+    """
+    global _seed_stamp
+    if _seed_stamp is None:
+        with connect() as conn:
+            row = conn.execute("SELECT value FROM app_meta WHERE key='seeded_at'").fetchone()
+            _seed_stamp = row["value"] if row else ""
+    return _seed_stamp or None
+
+
+def ensure_profile_from_token(user_id: str, email: str, role: str) -> dict | None:
+    """
+    Гарын үсэг нь шалгагдсан token-той ч DB шинэчлэгдэж профайл алга болсон
+    бол (зөвхөн демо SQLite) профайлыг дахин үүсгэнэ. Нэр, тохиргоог browser
+    дараа нь /api/demo/restore-оор сэргээнэ.
+    """
+    if settings.database_mode != "sqlite" or not email:
+        return None
+    now = _now()
+    name = email.split("@")[0][:120] or "Багш"
+    if len(name) < 2:
+        name = "Багш"
+    with connect() as conn:
+        taken = conn.execute("SELECT id FROM profiles WHERE email = ?", (email,)).fetchone()
+        if taken is not None and taken["id"] != user_id:
+            return None
+        conn.execute(
+            "INSERT OR IGNORE INTO profiles "
+            "(id, full_name, email, role, language, notify_risk, password_hash, created_at, updated_at) "
+            "VALUES (?,?,?,?,?,?,?,?,?)",
+            (user_id, name, email, role if role in ("teacher", "admin") else "teacher",
+             "mn", 1, None if email == settings.demo_teacher_email else RESTORED_PASSWORD_MARK,
+             now, now),
+        )
+        return _row(conn.execute("SELECT * FROM profiles WHERE id = ?", (user_id,)).fetchone())
+
+
+def _stamp(value: str | None) -> str:
+    """Browser-оос ирсэн огноог шалгана; буруу бол одоогийн цагийг авна."""
+    if value:
+        try:
+            datetime.fromisoformat(value.replace("Z", "+00:00"))
+            return value
+        except ValueError:
+            pass
+    return _now()
+
+
+def restore_demo(teacher_id: str, data: dict) -> dict:
+    """
+    Browser-т хадгалсан багшийн өөрчлөлтийг (сурагч, интервенц, тэмдэглэл,
+    профайл) id-гаар нь upsert хийнэ. Дахин дуудахад давхардахгүй.
+    Зөвхөн тухайн багшийн эрхэд байгаа хичээл, сурагчид бичнэ.
+    """
+    counts = {"students": 0, "interventions": 0, "notes": 0, "skipped": 0}
+    is_admin = _user_is_admin(teacher_id)
+
+    if data.get("profile"):
+        p = data["profile"]
+        update_profile(teacher_id, p["full_name"].strip(), p["language"], p["notify_risk"])
+
+    with connect() as conn:
+        def owns_course(course_id: str) -> bool:
+            return conn.execute(
+                "SELECT 1 FROM courses WHERE id = ? AND (? OR teacher_id = ?)",
+                (course_id, is_admin, teacher_id),
+            ).fetchone() is not None
+
+        def owns_student(student_id: str) -> bool:
+            return conn.execute(
+                "SELECT 1 FROM students s JOIN courses c ON c.id = s.course_id "
+                "WHERE s.id = ? AND (? OR c.teacher_id = ?)",
+                (student_id, is_admin, teacher_id),
+            ).fetchone() is not None
+
+        for s in data.get("students", []):
+            existing = conn.execute("SELECT course_id FROM students WHERE id = ?", (s["id"],)).fetchone()
+            # Өөр багшийн сурагчийг дарж бичихгүй.
+            if not owns_course(s["course_id"]) or (existing and not owns_course(existing["course_id"])):
+                counts["skipped"] += 1
+                continue
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO students
+                    (id, student_code, full_name, course_id, enrollment_date,
+                     data_source, is_active, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, ?, 'manual', 1, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET
+                        student_code = excluded.student_code,
+                        full_name = excluded.full_name,
+                        course_id = excluded.course_id,
+                        enrollment_date = excluded.enrollment_date,
+                        updated_at = excluded.updated_at
+                    """,
+                    (s["id"], s["student_code"].strip(), s["full_name"].strip(), s["course_id"],
+                     (s.get("enrollment_date") or None), _stamp(s.get("created_at")), _now()),
+                )
+                counts["students"] += 1
+            except sqlite3.IntegrityError:
+                counts["skipped"] += 1  # код өөр сурагчид давхардсан
+
+        for i in data.get("interventions", []):
+            owner = conn.execute("SELECT teacher_id FROM interventions WHERE id = ?", (i["id"],)).fetchone()
+            if not owns_student(i["student_id"]) or (owner and owner["teacher_id"] != teacher_id):
+                counts["skipped"] += 1
+                continue
+            conn.execute(
+                """
+                INSERT INTO interventions
+                (id, student_id, teacher_id, intervention_type, description, status,
+                 follow_up_date, outcome, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    intervention_type = excluded.intervention_type,
+                    description = excluded.description,
+                    status = excluded.status,
+                    follow_up_date = excluded.follow_up_date,
+                    outcome = excluded.outcome,
+                    updated_at = excluded.updated_at
+                """,
+                (i["id"], i["student_id"], teacher_id, i["intervention_type"].strip(),
+                 i["description"].strip(), i["status"], i.get("follow_up_date") or None,
+                 i.get("outcome"), _stamp(i.get("created_at")), _now()),
+            )
+            counts["interventions"] += 1
+
+        for n in data.get("notes", []):
+            if not owns_student(n["student_id"]):
+                counts["skipped"] += 1
+                continue
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO teacher_notes (id, student_id, teacher_id, note, created_at) "
+                "VALUES (?,?,?,?,?)",
+                (n["id"], n["student_id"], teacher_id, n["note"].strip(), _stamp(n.get("created_at"))),
+            )
+            counts["notes"] += cur.rowcount
+
+    return counts
 
 
 def meta() -> dict:

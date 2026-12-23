@@ -701,3 +701,70 @@
 
 .page-head-right { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; margin-left: auto; }
 @media (max-width: 720px) { .page-head-right { width: 100%; justify-content: space-between; } }
+
+/* ---------- Профайл: «Хэрвээ» тооцоо ---------- */
+.whatif .card-head { align-items: flex-start; }
+.wi-result {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--cream, #F6F4EF);
+  border: 1px solid var(--border);
+}
+.wi-col { display: grid; gap: 2px; }
+.wi-label { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
+.wi-score {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--risk-low-ink);
+  transition: opacity var(--fast) var(--ease), color var(--normal) var(--ease);
+}
+.wi-score.risk-moderate { color: var(--risk-moderate-ink); }
+.wi-score.risk-high { color: var(--risk-high-ink); }
+.wi-score.is-busy { opacity: .45; }
+.wi-arrow { width: 20px; height: 20px; color: var(--ink-muted); }
+.wi-delta {
+  margin-left: auto;
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+.wi-delta.down { background: var(--risk-low-bg); border-color: transparent; color: var(--risk-low-ink); }
+.wi-delta.up { background: var(--risk-high-bg); border-color: transparent; color: var(--risk-high-ink); }
+.wi-summary { margin: 10px 2px 0; font-size: 13px; color: var(--ink-soft); min-height: 1.5em; }
+.wi-controls { display: grid; gap: 16px; margin: 16px 0; }
+.wi-control { display: grid; gap: 6px; }
+.wi-control-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.wi-control-head label { font-size: 14px; font-weight: 600; color: var(--ink); }
+.wi-control-head output { font-size: 14px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ink); }
+.wi-hint { margin: 0; font-size: 12px; color: var(--ink-muted); }
+.wi-range { width: 100%; accent-color: var(--accent); cursor: pointer; }
+.wi-range:disabled { cursor: not-allowed; opacity: .45; }
+.wi-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.wi-check input { width: 18px; height: 18px; accent-color: var(--accent); }
+.wi-check:has(input:checked) { border-color: var(--accent); background: var(--accent-tint); }
+@media (max-width: 480px) {
+  .wi-delta { margin-left: 0; }
+  .wi-score { font-size: 26px; }
+}

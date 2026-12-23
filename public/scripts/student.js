@@ -53,7 +53,7 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
         </div>
         <div class="pf-risk">
-          <span class="pf-risk-word">${ES.riskLabel(riskCat)} эрсдэл</span>
+          <span class="pf-risk-word" data-term="levels">${ES.riskLabel(riskCat)} эрсдэл</span>
           <span class="pf-risk-score" title="Загварын дохио, онош биш">${scoreText}</span>
         </div>
         <div class="pf-actions">
@@ -75,7 +75,7 @@ document.addEventListener("DOMContentLoaded", () => {
       <section class="card pf-stats mt-4" aria-label="Гол үзүүлэлтүүд">
         <div class="mini-stats">
           <div class="mini-stat">
-            <p class="mini-stat-label">Үйлдэл</p>
+            <p class="mini-stat-label" data-term="activity">Үйлдэл</p>
             <p class="mini-stat-value">${ES.formatNumber(s.total_activity)}</p>
             
           </div>
@@ -85,7 +85,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <p class="mini-stat-sub">${assessment.missed || 0} хоцорсон</p>
           </div>
           <div class="mini-stat">
-            <p class="mini-stat-label">Идэвхтэй өдөр</p>
+            <p class="mini-stat-label" data-term="active_days">Идэвхтэй өдөр</p>
             <p class="mini-stat-value">${activeDays}<small> / 28</small></p>
             
           </div>
@@ -97,7 +97,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <article class="card card-explain">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Яагаад анхаарах вэ?</h2>
+                <h2 class="card-title" data-term="shap">Яагаад анхаарах вэ?</h2>
               </div>
             </div>
             <div class="feature-preview" id="feature-preview"></div>
@@ -107,10 +107,12 @@ document.addEventListener("DOMContentLoaded", () => {
             <p class="method-note mt-4">Статистик холбоо, шалтгаан эсвэл онош биш.</p>
           </article>
 
+          <article class="card whatif hidden" id="whatif" aria-labelledby="wi-title"></article>
+
           <article class="card">
             <div class="card-head">
               <div>
-                <h2 class="card-title">Дэмжлэгийн түүх</h2>
+                <h2 class="card-title" data-term="intervention">Дэмжлэгийн түүх</h2>
               </div>
             </div>
             <div class="intervention-mini" id="intervention-list"></div>
@@ -190,6 +192,7 @@ document.addEventListener("DOMContentLoaded", () => {
     renderInterventions(s.interventions || []);
     renderFeatures(s.contributing_features || []);
     renderChart(s.weekly_activity || []);
+    renderWhatIf(s);
     const trendEl = document.getElementById("pf-trend");
     if (trendEl) {
       trendEl.textContent = s.trend === "down" ? "Сүүлийн долоо хоногт идэвх буурсан."
@@ -199,6 +202,167 @@ document.addEventListener("DOMContentLoaded", () => {
     bindEvents(s);
 
     if (window.lucide) window.lucide.createIcons({ nodes: [content] });
+  }
+
+  /* ---------- «Хэрвээ» тооцоо ----------
+     Сурагчийн feature-ийг өөрчилж /api/predict руу ЗӨВХӨН features илгээнэ
+     (student_id илгээвэл DB-д шинэ таамаг хадгалагдана — энд хэрэггүй). */
+  function renderWhatIf(s) {
+    const box = document.getElementById("whatif");
+    const base = s.features || {};
+    const stored = Number((s.prediction || {}).risk_score);
+    if (!box || typeof WhatIf === "undefined" || !Object.keys(base).length || !Number.isFinite(stored)) return;
+
+    const lv = WhatIf.levers(base);
+    const canDays = lv.days < 14;
+    const canSubmit = lv.missed > 0;
+    const canScore = lv.due > 0;
+    if (!canDays && !canSubmit && !canScore) return;
+
+    const pct = (v) => `${Math.round(v * 100)}%`;
+    const cat = (s.prediction || {}).risk_category || "low";
+    const missedText = lv.missed === 1 ? "Тасалсан даалгавраа" : `Тасалсан ${lv.missed} даалгавраа`;
+
+    box.innerHTML = `
+      <div class="card-head">
+        <div>
+          <h2 class="card-title" id="wi-title" data-term="whatif">Хэрвээ…</h2>
+          <p class="card-sub">Өөрчлөлт гарвал оноо хэрхэн өөрчлөгдөх вэ</p>
+        </div>
+        <button class="btn btn-ghost btn-sm" type="button" id="wi-reset" disabled>
+          <i data-lucide="rotate-ccw" class="icon"></i>Анхны байдал
+        </button>
+      </div>
+      <div class="wi-result" aria-live="polite">
+        <div class="wi-col">
+          <span class="wi-label">Одоо</span>
+          <span class="wi-score risk-${cat}" id="wi-now">${pct(stored)}</span>
+        </div>
+        <i data-lucide="arrow-right" class="icon wi-arrow" aria-hidden="true"></i>
+        <div class="wi-col">
+          <span class="wi-label">Хэрвээ</span>
+          <span class="wi-score risk-${cat}" id="wi-score">${pct(stored)}</span>
+        </div>
+        <span class="wi-delta" id="wi-delta">Өөрчлөлтгүй</span>
+      </div>
+      <p class="wi-summary" id="wi-summary">Доорх утгыг өөрчилж үзнэ үү.</p>
+      <div class="wi-controls">
+        ${canDays ? `
+        <div class="wi-control">
+          <div class="wi-control-head">
+            <label for="wi-days">Сүүлийн 2 долоо хоногт идэвхтэй өдөр</label>
+            <output id="wi-days-out" for="wi-days">${lv.days} / 14</output>
+          </div>
+          <input class="wi-range" type="range" id="wi-days" min="${lv.days}" max="14" step="1" value="${lv.days}">
+          <p class="wi-hint">Одоо ${lv.days} өдөр. Баруун тийш чирвэл илүү тогтмол нэвтэрсэн гэж үзнэ.</p>
+        </div>` : ""}
+        ${canSubmit ? `
+        <label class="wi-check">
+          <input type="checkbox" id="wi-submit">
+          <span>${missedText} илгээвэл</span>
+        </label>` : ""}
+        ${canScore ? `
+        <div class="wi-control">
+          <div class="wi-control-head">
+            <label for="wi-grade">Даалгаврын дундаж оноо</label>
+            <output id="wi-grade-out" for="wi-grade">${lv.score}</output>
+          </div>
+          <input class="wi-range" type="range" id="wi-grade" min="0" max="100" step="1" value="${lv.score}">
+          <p class="wi-hint" id="wi-grade-hint">${lv.submitted > 0 ? `Одоо ${lv.score} оноо.` : "Эхлээд даалгавраа илгээсэн гэж сонгоно уу."}</p>
+        </div>` : ""}
+      </div>
+      <p class="method-note">Ойролцоо тооцоо: загвар бүх хослолыг жигд сураагүй тул оноо бага зэрэг хэлбэлзэж болно. Юу ч хадгалагдахгүй.</p>`;
+    box.classList.remove("hidden");
+    if (window.lucide) window.lucide.createIcons({ nodes: [box] });
+
+    const days = document.getElementById("wi-days");
+    const submit = document.getElementById("wi-submit");
+    const grade = document.getElementById("wi-grade");
+    const scoreEl = document.getElementById("wi-score");
+    const deltaEl = document.getElementById("wi-delta");
+    const summaryEl = document.getElementById("wi-summary");
+    const resetBtn = document.getElementById("wi-reset");
+    let seq = 0;
+    // «Одоо»-г мөн загвараар тооцно: хадгалсан таамаг хуучин загвараас байсан ч харьцуулалт зөв гарна.
+    let now = stored;
+    let nowCat = cat;
+
+    function state() {
+      return {
+        days: days ? Number(days.value) : lv.days,
+        submitAll: submit ? submit.checked : false,
+        score: grade ? Number(grade.value) : lv.score,
+      };
+    }
+
+    function changed(st) {
+      return st.days !== lv.days || st.submitAll || st.score !== lv.score;
+    }
+
+    function syncControls() {
+      const st = state();
+      if (days) document.getElementById("wi-days-out").textContent = `${st.days} / 14`;
+      if (grade) {
+        document.getElementById("wi-grade-out").textContent = String(st.score);
+        // Илгээсэн ажилгүй бол оноо утгагүй.
+        grade.disabled = lv.submitted === 0 && !st.submitAll;
+      }
+      resetBtn.disabled = !changed(st);
+      return st;
+    }
+
+    function show(score, category) {
+      const delta = Math.round((score - now) * 100);
+      scoreEl.textContent = pct(score);
+      scoreEl.className = `wi-score risk-${category}`;
+      deltaEl.className = `wi-delta ${delta < 0 ? "down" : delta > 0 ? "up" : ""}`;
+      deltaEl.textContent = delta === 0 ? "Өөрчлөлтгүй"
+        : `${Math.abs(delta)}%-иар ${delta > 0 ? "өснө" : "буурна"}`;
+      summaryEl.textContent = category !== nowCat
+        ? `Түвшин: ${ES.riskLabel(nowCat)} → ${ES.riskLabel(category)}.`
+        : `Түвшин хэвээр: ${ES.riskLabel(category)}.`;
+    }
+
+    const run = ES.debounce(async () => {
+      const st = syncControls();
+      if (!changed(st)) {
+        show(now, nowCat);
+        summaryEl.textContent = "Доорх утгыг өөрчилж үзнэ үү.";
+        return;
+      }
+      const mine = ++seq;
+      scoreEl.classList.add("is-busy");
+      try {
+        const result = await ES.api.post("/api/predict", { features: WhatIf.scenario(base, st) });
+        if (mine !== seq) return;
+        show(Number(result.risk_score), result.risk_category);
+      } catch (error) {
+        if (mine !== seq) return;
+        summaryEl.textContent = error.status === 429 ? "Хэт олон хүсэлт. Түр хүлээнэ үү." : "Тооцоолж чадсангүй.";
+      } finally {
+        if (mine === seq) scoreEl.classList.remove("is-busy");
+      }
+    }, 250);
+
+    [days, grade].forEach((el) => el?.addEventListener("input", () => { syncControls(); run(); }));
+    submit?.addEventListener("change", run);
+    resetBtn.addEventListener("click", () => {
+      if (days) days.value = lv.days;
+      if (grade) grade.value = lv.score;
+      if (submit) submit.checked = false;
+      run();
+    });
+    syncControls();
+    ES.api.post("/api/predict", { features: WhatIf.scenario(base, {}) })
+      .then((r) => {
+        now = Number(r.risk_score);
+        nowCat = r.risk_category;
+        const nowEl = document.getElementById("wi-now");
+        nowEl.textContent = pct(now);
+        nowEl.className = `wi-score risk-${nowCat}`;
+        run();
+      })
+      .catch(() => { /* хадгалсан оноогоор үргэлжилнэ */ });
   }
 
   function renderChart(weekly) {

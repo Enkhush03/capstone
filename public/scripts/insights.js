@@ -81,16 +81,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
     const cards = [
-      { label: "ROC-AUC", value: Number(model.roc_auc).toFixed(4), icon: "activity", tone: "sage", note: "Тестийн хуваалт" },
-      { label: "Эрсдэл илрүүлэх", value: ES.formatPercent(Number(model.recall) * 100, 1), icon: "target", tone: "navy", note: "Эрсдэлтэйг илрүүлэх чадвар" },
-      { label: "Нарийвчлал", value: ES.formatPercent(Number(model.precision) * 100, 1), icon: "crosshair", tone: "warm", note: "Таамаглалын нарийвчлал" },
-      { label: "F1 оноо", value: Number(model.f1).toFixed(4), icon: "scale", tone: "rose", note: "Эрсдэл илрүүлэх + нарийвчлал" },
+      { term: "roc_auc", label: "ROC-AUC", value: Number(model.roc_auc).toFixed(4), icon: "activity", tone: "sage", note: "Тестийн хуваалт" },
+      { term: "recall", label: "Эрсдэл илрүүлэх", value: ES.formatPercent(Number(model.recall) * 100, 1), icon: "target", tone: "navy", note: "Эрсдэлтэйг илрүүлэх чадвар" },
+      { term: "precision", label: "Нарийвчлал", value: ES.formatPercent(Number(model.precision) * 100, 1), icon: "crosshair", tone: "warm", note: "Таамаглалын нарийвчлал" },
+      { term: "f1", label: "F1 оноо", value: Number(model.f1).toFixed(4), icon: "scale", tone: "rose", note: "Эрсдэл илрүүлэх + нарийвчлал" },
     ];
     box.innerHTML = cards.map((c) => `
       <article class="card kpi fade-up">
         <span class="kpi-accent" aria-hidden="true"></span>
         <div class="kpi-top">
-          <span class="kpi-label">${ES.escapeHtml(c.label)}</span>
+          <span class="kpi-label" data-term="${c.term}">${ES.escapeHtml(c.label)}</span>
           <span class="kpi-icon ${c.tone}"><i data-lucide="${c.icon}" class="icon"></i></span>
         </div>
         <div class="kpi-value">${ES.escapeHtml(c.value)}</div>
@@ -256,8 +256,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         <span>
           <strong>Босго ${ES.escapeHtml(limit ?? "—")}:</strong>
           ${delta === null ? "Босго тодорхойгүй." : delta >= 0
-            ? `оноо босгоос <strong>${(delta * 100).toFixed(1)} пункт өндөр</strong> — эрсдэлтэй гэж ангилагдсан.`
-            : `оноо босгоос <strong>${(Math.abs(delta) * 100).toFixed(1)} пункт доогуур</strong> — эрсдэлгүй гэж ангилагдсан.`}
+            ? `оноо босгоос <strong>${(delta * 100).toFixed(1)}%-иар өндөр</strong> — эрсдэлтэй гэж ангилагдсан.`
+            : `оноо босгоос <strong>${(Math.abs(delta) * 100).toFixed(1)}%-иар доогуур</strong> — эрсдэлгүй гэж ангилагдсан.`}
         </span>
       </div>
       <div class="row mt-4" style="gap:8px">

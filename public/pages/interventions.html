@@ -21,7 +21,7 @@
       <header class="page-head">
         <div>
           <span class="page-kicker"><i data-lucide="hand-heart" class="icon"></i>Дэмжлэгийн хяналт</span>
-          <h1 class="page-title">Дэмжлэг</h1>
+          <h1 class="page-title" data-term="intervention">Дэмжлэг</h1>
         </div>
         <div class="page-actions">
           <button class="btn btn-primary" id="new-intervention" type="button">
@@ -103,7 +103,7 @@
                     placeholder="Ямар дэмжлэг үзүүлэх, хэзээ, хэрхэн хийхээ товч бичнэ үү…"></textarea>
         </div>
         <div class="field">
-          <label class="label" for="create-date">Follow-up огноо (заавал биш)</label>
+          <label class="label" for="create-date" data-term="follow_up">Follow-up огноо (заавал биш)</label>
           <input class="input" id="create-date" type="date">
         </div>
         <p class="error-text" id="create-error" role="alert"></p>
@@ -139,7 +139,7 @@
             </select>
           </div>
           <div class="field">
-            <label class="label" for="detail-date">Follow-up огноо</label>
+            <label class="label" for="detail-date" data-term="follow_up">Follow-up огноо</label>
             <input class="input" id="detail-date" type="date">
           </div>
         </div>

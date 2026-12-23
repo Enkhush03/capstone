@@ -20,7 +20,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.routes import assistant, auth, dashboard, insights, interventions, settings as settings_route, students
+from backend.routes import assistant, auth, dashboard, demo, insights, interventions, settings as settings_route, students
 from backend.services import db
 from config import BASE_DIR, settings
 from ml.predict import ModelNotReadyError, prediction_service
@@ -73,6 +73,14 @@ async def security_headers(request: Request, call_next):
     референс задарлалаас хамгаална. CSP нь зөвхөн өөрийн эх сурвалжийг зөвшөөрнө.
     """
     response = await call_next(request)
+    # Демо DB-ийн seed тэмдэг: browser DB шинэчлэгдсэнийг мэдэж өөрчлөлтөө сэргээнэ.
+    if settings.database_mode == "sqlite" and request.url.path.startswith("/api/"):
+        try:
+            stamp = db.seed_stamp()
+        except Exception:  # DB алдаа хариуг эвдэхгүй
+            stamp = None
+        if stamp:
+            response.headers["X-Demo-Seed"] = stamp
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -128,6 +136,7 @@ app.include_router(insights.router)
 app.include_router(assistant.router)
 app.include_router(interventions.router)
 app.include_router(settings_route.router)
+app.include_router(demo.router)
 
 # Frontend файлууд. Зөвхөн public/ хавтас нээлттэй; .env, models, database хүрэхгүй.
 if PUBLIC_DIR.exists():

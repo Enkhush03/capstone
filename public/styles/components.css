@@ -460,3 +460,53 @@ body.modal-open { overflow: hidden; }
   vertical-align: middle; cursor: help;
 }
 .note-tag .icon { width: 13px; height: 13px; }
+
+/* ---------- Нэр томьёоны «?» тайлбар ---------- */
+.term-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--ink-muted);
+  font: 700 11px/1 var(--font-ui);
+  vertical-align: middle;
+  cursor: help;
+  flex: none;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease), border-color var(--fast) var(--ease);
+}
+.term-btn:hover,
+.term-btn[aria-expanded="true"] {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: var(--white);
+}
+.term-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+/* Хүрэх төхөөрөмж дээр дарах талбайг томруулна (харагдах хэмжээ хэвээр). */
+@media (pointer: coarse) {
+  .term-btn { position: relative; }
+  .term-btn::after { content: ""; position: absolute; inset: -12px; }
+}
+.term-pop {
+  position: fixed;
+  z-index: 1200;
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--navy);
+  color: #E8EEF2;
+  font: 400 13px/1.5 var(--font-ui);
+  box-shadow: var(--shadow-lg);
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  pointer-events: auto;
+}
+.term-pop strong { color: var(--white); font-weight: 600; font-size: 13px; }
+.term-pop[hidden] { display: none; }

@@ -35,6 +35,11 @@ async def current_user(
         )
     profile = db.get_profile(payload["sub"])
     if profile is None:
+        # Демо DB шинэчлэгдсэн (serverless cold start): token хүчинтэй тул профайлыг сэргээнэ.
+        profile = db.ensure_profile_from_token(
+            payload["sub"], payload.get("email", ""), payload.get("role", "teacher")
+        )
+    if profile is None:
         raise HTTPException(status_code=401, detail="Хэрэглэгч олдсонгүй.")
     # Нууц үгийн hash-ыг route-ууд руу дамжуулахгүй (defense in depth).
     profile.pop("password_hash", None)

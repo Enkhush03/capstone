@@ -160,3 +160,50 @@ class ProfileUpdate(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     language: Literal["mn", "en"] = "mn"
     notify_risk: bool = True
+
+
+# ------------------------------------------------------------------
+# Демо сэргээлт: serverless /tmp DB шинэчлэгдэхэд багшийн өөрчлөлтийг
+# browser-т хадгалсан хуулбараас буцааж оруулна.
+# ------------------------------------------------------------------
+_ID = Field(min_length=1, max_length=120)
+
+
+class RestoreStudent(BaseModel):
+    id: str = _ID
+    student_code: str = Field(min_length=2, max_length=40, pattern=r"^[A-Za-z0-9_.-]+$")
+    full_name: str = Field(min_length=2, max_length=120)
+    course_id: str = _ID
+    enrollment_date: str | None = Field(default=None, max_length=40)
+    created_at: str | None = Field(default=None, max_length=40)
+
+
+class RestoreIntervention(BaseModel):
+    id: str = _ID
+    student_id: str = _ID
+    intervention_type: str = Field(min_length=2, max_length=80)
+    description: str = Field(min_length=1, max_length=4000)
+    status: InterventionStatus = "planned"
+    follow_up_date: str | None = Field(default=None, max_length=20)
+    outcome: str | None = Field(default=None, max_length=4000)
+    created_at: str | None = Field(default=None, max_length=40)
+
+
+class RestoreNote(BaseModel):
+    id: str = _ID
+    student_id: str = _ID
+    note: str = Field(min_length=1, max_length=4000)
+    created_at: str | None = Field(default=None, max_length=40)
+
+
+class RestoreProfile(BaseModel):
+    full_name: str = Field(min_length=2, max_length=120)
+    language: Literal["mn", "en"] = "mn"
+    notify_risk: bool = True
+
+
+class RestoreRequest(BaseModel):
+    profile: RestoreProfile | None = None
+    students: list[RestoreStudent] = Field(default_factory=list, max_length=300)
+    interventions: list[RestoreIntervention] = Field(default_factory=list, max_length=300)
+    notes: list[RestoreNote] = Field(default_factory=list, max_length=300)

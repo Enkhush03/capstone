@@ -140,7 +140,7 @@ document.addEventListener("DOMContentLoaded", () => {
     resultBox.innerHTML = `
       <div class="result-head">
         <div>
-          <p class="result-eyebrow">Эрсдэлийн оноо</p>
+          <p class="result-eyebrow" data-term="risk">Эрсдэлийн оноо</p>
           <p class="result-score">${pct}%</p>
         </div>
         ${ES.riskPill(cat)}

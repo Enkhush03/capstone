@@ -83,6 +83,115 @@ const ES = (() => {
     return user;
   }
 
+  /* ---------- Демо сэргээлт ----------
+     Vercel дээр демо DB сервер шинээр асах бүрд анхны байдалдаа буцдаг.
+     Багшийн хийсэн өөрчлөлтийн (сурагч, дэмжлэг, тэмдэглэл, профайл)
+     хуулбарыг энд хадгалж, сервер өөр seed тэмдэг (X-Demo-Seed) буцаамагц
+     /api/demo/restore руу илгээн сэргээнэ. id-гаар upsert тул давхардахгүй. */
+  const MIRROR_PREFIX = "earlysense_mirror:";
+  const SEEDS_PREFIX = "earlysense_seeds:";
+  const RESTORED_FLAG = "earlysense_restored";
+  const RESTORE_PATH = "/api/demo/restore";
+  const MIRROR_LIMIT = 300;
+  const MIRROR_FIELDS = {
+    students: ["id", "student_code", "full_name", "course_id", "enrollment_date", "created_at"],
+    interventions: ["id", "student_id", "intervention_type", "description", "status",
+      "follow_up_date", "outcome", "created_at"],
+    notes: ["id", "student_id", "note", "created_at"],
+  };
+  let restoring = false;
+  const failedSeeds = new Set();
+
+  function userKey(prefix) {
+    const user = getUser();
+    return user && user.id ? prefix + user.id : null;
+  }
+
+  function readJson(key, fallback) {
+    try {
+      return (key && JSON.parse(localStorage.getItem(key) || "null")) || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function writeJson(key, value) {
+    if (!key) return;
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* дүүрсэн бол алгасна */ }
+  }
+
+  function readMirror() {
+    const m = readJson(userKey(MIRROR_PREFIX), {});
+    return { students: m.students || {}, interventions: m.interventions || {}, notes: m.notes || {}, profile: m.profile || null };
+  }
+
+  function remember(kind, record) {
+    if (!record || !record.id) return;
+    const mirror = readMirror();
+    const slim = {};
+    MIRROR_FIELDS[kind].forEach((field) => { if (record[field] !== undefined) slim[field] = record[field]; });
+    delete mirror[kind][record.id];          // шинэ нь төгсгөлд → хуучныг эхэлж хасна
+    mirror[kind][record.id] = slim;
+    const ids = Object.keys(mirror[kind]);
+    ids.slice(0, Math.max(0, ids.length - MIRROR_LIMIT)).forEach((id) => delete mirror[kind][id]);
+    writeJson(userKey(MIRROR_PREFIX), mirror);
+  }
+
+  function recordMutation(method, path, data) {
+    if (method === "GET" || !data) return;
+    const p = path.split("?")[0];
+    if (data.student && (p === "/api/students" || /^\/api\/students\/[^/]+$/.test(p))) {
+      remember("students", data.student);
+    } else if (data.intervention && /^\/api\/interventions(\/[^/]+)?$/.test(p)) {
+      remember("interventions", data.intervention);
+    } else if (data.note && /^\/api\/students\/[^/]+\/notes$/.test(p)) {
+      remember("notes", data.note);
+    } else if (data.profile && p === "/api/settings/profile") {
+      const mirror = readMirror();
+      const { full_name, language, notify_risk } = data.profile;
+      mirror.profile = { full_name, language, notify_risk };
+      writeJson(userKey(MIRROR_PREFIX), mirror);
+    }
+  }
+
+  function checkSeed(seed) {
+    const key = userKey(SEEDS_PREFIX);
+    if (!key || restoring || failedSeeds.has(seed)) return;
+    const seen = readJson(key, []);
+    if (seen.includes(seed)) return;
+    const mirror = readMirror();
+    const payload = {
+      profile: mirror.profile,
+      students: Object.values(mirror.students),
+      interventions: Object.values(mirror.interventions),
+      notes: Object.values(mirror.notes),
+    };
+    const empty = !payload.profile && !payload.students.length
+      && !payload.interventions.length && !payload.notes.length;
+    if (empty) {
+      writeJson(key, [...seen, seed].slice(-20));
+      return;
+    }
+    restoring = true;
+    request(RESTORE_PATH, { method: "POST", body: payload })
+      .then((result) => {
+        const fresh = [...seen, seed];
+        if (result && result.seed && !fresh.includes(result.seed)) fresh.push(result.seed);
+        writeJson(key, fresh.slice(-20));
+        sessionStorage.setItem(RESTORED_FLAG, "1");
+        window.location.reload();
+      })
+      .catch(() => { failedSeeds.add(seed); })
+      .finally(() => { restoring = false; });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    if (sessionStorage.getItem(RESTORED_FLAG)) {
+      sessionStorage.removeItem(RESTORED_FLAG);
+      setTimeout(() => toast("Демо сервер шинэчлэгдсэн тул таны өөрчлөлтийг сэргээлээ.", "success"), 500);
+    }
+  });
+
   /** API хүсэлт. 401 ирвэл session-ийг цэвэрлэж login руу шилжүүлнэ. */
   async function request(path, options = {}) {
     const headers = { Accept: "application/json", ...(options.headers || {}) };
@@ -117,6 +226,9 @@ const ES = (() => {
 
     const contentType = response.headers.get("content-type") || "";
     const data = contentType.includes("application/json") ? await response.json() : null;
+    if (response.ok) recordMutation((options.method || "GET").toUpperCase(), path, data);
+    const seed = response.headers.get("X-Demo-Seed");
+    if (seed && path !== RESTORE_PATH) checkSeed(seed);
     if (!response.ok) {
       let message = "Алдаа гарлаа. Дахин оролдоно уу.";
       if (data && data.detail) {
